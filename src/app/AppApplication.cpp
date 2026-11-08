@@ -84,20 +84,21 @@ int RunApplication(
 #endif
     auto orchestrator = std::make_unique<bean::core::RecordingOrchestrator>(std::move(recorderEngine));
     orchestrator->SetRunRepository(runRepository);
-    orchestrator->ApplySettings(settings);
+    orchestrator->ApplySettingsAsync(settings);
 
     AppContext context;
-    context.settingsStore = settingsStore;
-    context.runRepository = runRepository;
-    context.settings = settings;
-    context.orchestrator = std::move(orchestrator);
+    context.services.settingsStore = settingsStore;
+    context.services.runRepository = runRepository;
+    context.services.settings = settings;
+    context.services.orchestrator = std::move(orchestrator);
     InitializeAppIcons(&context);
 
-    context.orchestrator->SetStatusCallback([&context](const std::string& status) {
+    context.services.orchestrator->SetStatusCallback([&context](const std::string& status) {
         PostStatus(&context, ToWide(status));
-        if (status.rfind("Clip created:", 0) == 0) {
-            PostBeanAppMessage(&context, WM_BEAN_CLIPS_UI_REFRESH);
-        }
+    });
+
+    context.services.orchestrator->SetEventCallback([&context](bean::core::RecordingEvent event) {
+        PostBeanAppMessage(&context, WM_BEAN_RECORDING_EVENT, static_cast<WPARAM>(event));
     });
 
     WNDCLASSW wc{};
@@ -167,11 +168,11 @@ int RunApplication(
         DispatchMessageW(&msg);
     }
 
+    ShutdownTaskbarOverlay(&context);
+    DestroyAppIcons(&context);
     if (shouldUninitializeCom) {
         CoUninitialize();
     }
-    ShutdownTaskbarOverlay(&context);
-    DestroyAppIcons(&context);
 
     return 0;
 }

@@ -52,7 +52,8 @@ std::string ToHex(const std::vector<unsigned char>& bytes)
 
 std::optional<std::string> ComputeFileSha256(
     const std::filesystem::path& path,
-    std::string& error)
+    std::string& error,
+    const std::function<bool()>& cancelled)
 {
     error.clear();
     std::ifstream stream(path, std::ios::binary);
@@ -115,6 +116,7 @@ std::optional<std::string> ComputeFileSha256(
 
     std::vector<char> buffer(1024 * 1024);
     while (stream) {
+        if (cancelled && cancelled()) { error = "Hash cancelled."; return std::nullopt; }
         stream.read(buffer.data(), static_cast<std::streamsize>(buffer.size()));
         const auto bytesRead = stream.gcount();
         if (bytesRead <= 0) {

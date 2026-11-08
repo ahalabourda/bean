@@ -69,7 +69,7 @@ void TestWorkerAdmissionAndJoining()
 void TestRecordingPathHelpers()
 {
     AppContext context;
-    context.settings.outputDirectory = std::filesystem::path(L"C:/Bean/Recordings");
+    context.services.settings.outputDirectory = std::filesystem::path(L"C:/Bean/Recordings");
 
     Expect(
         ResolveRecordingsFolderPath(&context) == std::filesystem::path(L"C:/Bean/Recordings"),

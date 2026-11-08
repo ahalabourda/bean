@@ -1,3 +1,4 @@
+#include "util/Strings.h"
 #include "core/RunMetadataWriter.h"
 #include "core/WowData.h"
 
@@ -31,6 +32,8 @@ const char* StopReasonLabel(RecordingStopReason reason)
         return "mythic-failure";
     case RecordingStopReason::MythicRestart:
         return "mythic-restart";
+    case RecordingStopReason::BackendFailure:
+        return "backend-failure";
     default:
         return "manual";
     }
@@ -85,9 +88,12 @@ void RunMetadataWriter::Persist(FinishedRecordingSnapshot snapshot, RecordingSto
         result = "failure";
     }
 
+    if (snapshot.timedResult) result = *snapshot.timedResult ? "success" : "failure";
+    if (stopReason == RecordingStopReason::BackendFailure) result = "error";
+
     RunRecord record;
     record.videoPath = snapshot.videoPath;
-    record.videoFileName = snapshot.videoPath.filename().string();
+    record.videoFileName = bean::util::ToUtf8(snapshot.videoPath.filename());
     record.triggerReason = StartReasonLabel(snapshot.triggerReason);
     record.stopReason = StopReasonLabel(stopReason);
     record.result = result;

@@ -221,7 +221,7 @@ void LayoutStatusPanel(AppContext* ctx, int panelWidth, int panelHeight)
 
 void LayoutRecordingsPanel(AppContext* ctx, int panelWidth, int panelHeight)
 {
-    if (!ctx || !ctx->recordingsPanel) {
+    if (!ctx || !ctx->recordings.panel) {
         return;
     }
 
@@ -241,38 +241,38 @@ void LayoutRecordingsPanel(AppContext* ctx, int panelWidth, int panelHeight)
     constexpr int sectionGap = 10;
     int filterY = charactersListTop + charactersListHeight + sectionGap;
 
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_LABEL, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, right - LayoutMetrics::kPanelInset, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_REFRESH, LayoutMetrics::kPanelInset, 52, 100, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_OPEN_FOLDER, LayoutMetrics::kPanelInset + 110, 52, 120, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_OPEN_DB_FOLDER, LayoutMetrics::kPanelInset + 240, 52, 130, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_LIST, LayoutMetrics::kPanelInset, listTop, listWidth, listHeight);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_INFO_LABEL, participantsLeft, listTop, participantsWidth, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_INFO_TEXT, participantsLeft, charactersListTop, participantsWidth, charactersListHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_LABEL, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, right - LayoutMetrics::kPanelInset, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_REFRESH, LayoutMetrics::kPanelInset, 52, 100, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_OPEN_FOLDER, LayoutMetrics::kPanelInset + 110, 52, 120, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_OPEN_DB_FOLDER, LayoutMetrics::kPanelInset + 240, 52, 130, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_LIST, LayoutMetrics::kPanelInset, listTop, listWidth, listHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_INFO_LABEL, participantsLeft, listTop, participantsWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_INFO_TEXT, participantsLeft, charactersListTop, participantsWidth, charactersListHeight);
 
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TYPE_LABEL, participantsLeft, filterY, participantsWidth, 20);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TYPE_LABEL, participantsLeft, filterY, participantsWidth, 20);
     filterY += 22;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TYPE_MANUAL, participantsLeft, filterY, typeCheckWidth, 24);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TYPE_MYTHIC, participantsLeft + typeCheckWidth + typeCheckGap, filterY, typeCheckWidth, 24);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TYPE_MANUAL, participantsLeft, filterY, typeCheckWidth, 24);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TYPE_MYTHIC, participantsLeft + typeCheckWidth + typeCheckGap, filterY, typeCheckWidth, 24);
     filterY += 24;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TYPE_RAID, participantsLeft, filterY, typeCheckWidth, 24);
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TYPE_PVP, participantsLeft + typeCheckWidth + typeCheckGap, filterY, typeCheckWidth, 24);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TYPE_RAID, participantsLeft, filterY, typeCheckWidth, 24);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TYPE_PVP, participantsLeft + typeCheckWidth + typeCheckGap, filterY, typeCheckWidth, 24);
     filterY += 28;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TIMED_LABEL, participantsLeft, filterY, participantsWidth, 20);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TIMED_LABEL, participantsLeft, filterY, participantsWidth, 20);
     filterY += 22;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_TIMED_COMBO, participantsLeft, filterY, participantsWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_TIMED_COMBO, participantsLeft, filterY, participantsWidth, LayoutMetrics::kRowHeight);
     filterY += 28;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_KEY_LABEL, participantsLeft, filterY, participantsWidth, 20);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_KEY_LABEL, participantsLeft, filterY, participantsWidth, 20);
     filterY += 22;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_KEY_EDIT, participantsLeft, filterY, participantsWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_KEY_EDIT, participantsLeft, filterY, participantsWidth, LayoutMetrics::kRowHeight);
     filterY += 28;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_CHARS_LABEL, participantsLeft, filterY, participantsWidth, 20);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_CHARS_LABEL, participantsLeft, filterY, participantsWidth, 20);
     filterY += 22;
-    MoveControl(ctx->recordingsPanel, IDC_RECORDINGS_FILTER_CHARS_EDIT, participantsLeft, filterY, participantsWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->recordings.panel, IDC_RECORDINGS_FILTER_CHARS_EDIT, participantsLeft, filterY, participantsWidth, LayoutMetrics::kRowHeight);
 }
 
 void LayoutYouTubePanel(AppContext* ctx, int panelWidth, int panelHeight)
 {
-    if (!ctx || !ctx->youtubePanel) {
+    if (!ctx || !ctx->youtube.panel) {
         return;
     }
 
@@ -290,75 +290,75 @@ void LayoutYouTubePanel(AppContext* ctx, int panelWidth, int panelHeight)
     const int accountFieldX = LayoutMetrics::kPanelInset + accountLabelWidth + 10;
     const int accountFieldWidth = accountLeftWidth - accountLabelWidth - 10;
 
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_ACCOUNT_LABEL, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, accountLabelWidth, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_ACCOUNT_LINK, accountFieldX, LayoutMetrics::kPanelInset - 2, accountFieldWidth, LayoutMetrics::kRowHeight + 8);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_LINK_STATUS, accountRightX, LayoutMetrics::kPanelInset, statusIconWidth, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_LINK_BUTTON, actionX, LayoutMetrics::kPanelInset - 2, actionWidth, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UNLINK_BUTTON, actionX, LayoutMetrics::kPanelInset - 2, actionWidth, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UNLINK_CONFIRM_LABEL, actionX, LayoutMetrics::kPanelInset, confirmLabelWidth, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UNLINK_YES_BUTTON, actionX + confirmLabelWidth + 8, LayoutMetrics::kPanelInset - 2, confirmButtonWidth, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UNLINK_NO_BUTTON, actionX + confirmLabelWidth + 8 + confirmButtonWidth + 6, LayoutMetrics::kPanelInset - 2, confirmButtonWidth, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_ACCOUNT_LABEL, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, accountLabelWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_ACCOUNT_LINK, accountFieldX, LayoutMetrics::kPanelInset - 2, accountFieldWidth, LayoutMetrics::kRowHeight + 8);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_LINK_STATUS, accountRightX, LayoutMetrics::kPanelInset, statusIconWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_LINK_BUTTON, actionX, LayoutMetrics::kPanelInset - 2, actionWidth, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UNLINK_BUTTON, actionX, LayoutMetrics::kPanelInset - 2, actionWidth, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UNLINK_CONFIRM_LABEL, actionX, LayoutMetrics::kPanelInset, confirmLabelWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UNLINK_YES_BUTTON, actionX + confirmLabelWidth + 8, LayoutMetrics::kPanelInset - 2, confirmButtonWidth, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UNLINK_NO_BUTTON, actionX + confirmLabelWidth + 8 + confirmButtonWidth + 6, LayoutMetrics::kPanelInset - 2, confirmButtonWidth, LayoutMetrics::kButtonHeight);
 
     constexpr int refreshWidth = 96;
     constexpr int refreshGap = 10;
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_LABEL, LayoutMetrics::kPanelInset, 58, right - LayoutMetrics::kPanelInset - refreshWidth - refreshGap, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_REFRESH, right - refreshWidth, 57, refreshWidth, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_LABEL, LayoutMetrics::kPanelInset, 58, right - LayoutMetrics::kPanelInset - refreshWidth - refreshGap, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_REFRESH, right - refreshWidth, 57, refreshWidth, LayoutMetrics::kButtonHeight);
     const int preferredListHeight = (std::max)(140, panelHeight - listTop - 114);
     const int maxListHeight = (std::max)(0, panelHeight - listTop - 114);
     const int listHeight = (std::min)(preferredListHeight, maxListHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_MEDIA_LIST, LayoutMetrics::kPanelInset, listTop, right - LayoutMetrics::kPanelInset, listHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_MEDIA_LIST, LayoutMetrics::kPanelInset, listTop, right - LayoutMetrics::kPanelInset, listHeight);
 
     const int controlsTop = listTop + listHeight + 12;
     const int rightColumnWidth = (std::max)(220, (std::min)(320, (right - LayoutMetrics::kPanelInset) / 3));
     const int rightColumnX = right - rightColumnWidth;
     const int leftColumnWidth = (std::max)(240, rightColumnX - LayoutMetrics::kPanelInset - 12);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_TITLE_LABEL, LayoutMetrics::kPanelInset, controlsTop, 45, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_TITLE_EDIT, LayoutMetrics::kPanelInset + 50, controlsTop, leftColumnWidth - 50, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_PRIVACY_LABEL, rightColumnX, controlsTop, 70, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_PRIVACY_COMBO, rightColumnX + 74, controlsTop, rightColumnWidth - 74, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UPLOAD_PROGRESS, LayoutMetrics::kPanelInset, controlsTop + 46, leftColumnWidth, 20);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UPLOAD_BUTTON, rightColumnX, controlsTop + 44, rightColumnWidth, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->youtubePanel, IDC_YOUTUBE_UPLOAD_STATUS, LayoutMetrics::kPanelInset, controlsTop + 70, leftColumnWidth, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_TITLE_LABEL, LayoutMetrics::kPanelInset, controlsTop, 45, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_TITLE_EDIT, LayoutMetrics::kPanelInset + 50, controlsTop, leftColumnWidth - 50, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_PRIVACY_LABEL, rightColumnX, controlsTop, 70, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_PRIVACY_COMBO, rightColumnX + 74, controlsTop, rightColumnWidth - 74, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UPLOAD_PROGRESS, LayoutMetrics::kPanelInset, controlsTop + 46, leftColumnWidth, 20);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UPLOAD_BUTTON, rightColumnX, controlsTop + 44, rightColumnWidth, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->youtube.panel, IDC_YOUTUBE_UPLOAD_STATUS, LayoutMetrics::kPanelInset, controlsTop + 70, leftColumnWidth, LayoutMetrics::kRowHeight);
 }
 
 void LayoutChatPrivacyPanel(AppContext* ctx, int panelWidth, int panelHeight)
 {
-    if (!ctx || !ctx->chatPrivacyPanel) {
+    if (!ctx || !ctx->chatPrivacy.privacyPanel) {
         return;
     }
 
     const int right = panelWidth - LayoutMetrics::kPanelInset;
     int y = LayoutMetrics::kPanelInset;
 
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_ENABLED_CHECK, LayoutMetrics::kPanelInset, y, 240, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_ENABLED_CHECK, LayoutMetrics::kPanelInset, y, 240, LayoutMetrics::kRowHeight);
     y += 32;
 
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_IMAGE_BLANK_RADIO, LayoutMetrics::kPanelInset + 104, y, 104, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_IMAGE_CUSTOM_RADIO, LayoutMetrics::kPanelInset + 214, y, 104, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_IMAGE_IMPORT_BUTTON, LayoutMetrics::kPanelInset + 324, y, 78, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_IMAGE_OPEN_FOLDER_BUTTON, LayoutMetrics::kPanelInset + 408, y, 108, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_IMAGE_BLANK_RADIO, LayoutMetrics::kPanelInset + 104, y, 104, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_IMAGE_CUSTOM_RADIO, LayoutMetrics::kPanelInset + 214, y, 104, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_IMAGE_IMPORT_BUTTON, LayoutMetrics::kPanelInset + 324, y, 78, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_IMAGE_OPEN_FOLDER_BUTTON, LayoutMetrics::kPanelInset + 408, y, 108, LayoutMetrics::kButtonHeight);
     y += 36;
 
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_IMAGE_LIBRARY_LABEL, LayoutMetrics::kPanelInset, y, 96, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_IMAGE_LIBRARY_LABEL, LayoutMetrics::kPanelInset, y, 96, LayoutMetrics::kRowHeight);
     const int comboWidth = (std::max)(160, right - (LayoutMetrics::kPanelInset + 114));
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_IMAGE_COMBO, LayoutMetrics::kPanelInset + 114, y, comboWidth, 180);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_IMAGE_COMBO, LayoutMetrics::kPanelInset + 114, y, comboWidth, 180);
     y += 34;
 
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_WIDTH_LABEL, LayoutMetrics::kPanelInset, y, 110, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_WIDTH_EDIT, LayoutMetrics::kPanelInset + 114, y, 90, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_HEIGHT_LABEL, LayoutMetrics::kPanelInset + 218, y, 110, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_HEIGHT_EDIT, LayoutMetrics::kPanelInset + 328, y, 90, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_WIDTH_LABEL, LayoutMetrics::kPanelInset, y, 110, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_WIDTH_EDIT, LayoutMetrics::kPanelInset + 114, y, 90, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_HEIGHT_LABEL, LayoutMetrics::kPanelInset + 218, y, 110, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_HEIGHT_EDIT, LayoutMetrics::kPanelInset + 328, y, 90, LayoutMetrics::kRowHeight);
     y += 34;
 
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_ANCHOR_LABEL, LayoutMetrics::kPanelInset, y, 110, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_ANCHOR_COMBO, LayoutMetrics::kPanelInset + 114, y, 180, 140);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_ANCHOR_LABEL, LayoutMetrics::kPanelInset, y, 110, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_ANCHOR_COMBO, LayoutMetrics::kPanelInset + 114, y, 180, 140);
     y += 38;
 
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_PREVIEW_LABEL, LayoutMetrics::kPanelInset, y, right - LayoutMetrics::kPanelInset, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_PREVIEW_LABEL, LayoutMetrics::kPanelInset, y, right - LayoutMetrics::kPanelInset, LayoutMetrics::kRowHeight);
     y += 28;
 
     const int previewHeight = (std::max)(220, panelHeight - y - 12);
-    MoveControl(ctx->chatPrivacyPanel, IDC_CHAT_PREVIEW, LayoutMetrics::kPanelInset, y, right - LayoutMetrics::kPanelInset, previewHeight);
+    MoveControl(ctx->chatPrivacy.privacyPanel, IDC_CHAT_PREVIEW, LayoutMetrics::kPanelInset, y, right - LayoutMetrics::kPanelInset, previewHeight);
 }
 
 void LayoutAboutPanel(AppContext* ctx, int panelWidth, int panelHeight)
@@ -393,15 +393,15 @@ void LayoutAboutPanel(AppContext* ctx, int panelWidth, int panelHeight)
 
 void LayoutClipsPanel(AppContext* ctx, int panelWidth, int panelHeight)
 {
-    if (!ctx || !ctx->clipsPanel) {
+    if (!ctx || !ctx->clips.panel) {
         return;
     }
 
     const int right = panelWidth - LayoutMetrics::kPanelInset;
 
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_SOURCE_LABEL, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, 110, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_SOURCE_COMBO, LayoutMetrics::kPanelInset + 114, LayoutMetrics::kPanelInset, (std::max)(260, right - LayoutMetrics::kPanelInset - 230), 240);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_REFRESH, right - 90, LayoutMetrics::kPanelInset - 1, 90, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_SOURCE_LABEL, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, 110, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_SOURCE_COMBO, LayoutMetrics::kPanelInset + 114, LayoutMetrics::kPanelInset, (std::max)(260, right - LayoutMetrics::kPanelInset - 230), 240);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_REFRESH, right - 90, LayoutMetrics::kPanelInset - 1, 90, LayoutMetrics::kButtonHeight);
 
     const int actionsTop = panelHeight - LayoutMetrics::kPanelInset - LayoutMetrics::kButtonHeight + 1;
     const int clippingTop = actionsTop - 34;
@@ -410,44 +410,44 @@ void LayoutClipsPanel(AppContext* ctx, int panelWidth, int panelHeight)
     constexpr int videoTop = LayoutMetrics::kPanelInset + 36;
     const int videoBottom = playbackTop - 10;
     const int videoHeight = (std::max)(120, videoBottom - videoTop);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_VIDEO_SURFACE, LayoutMetrics::kPanelInset, videoTop, right - LayoutMetrics::kPanelInset, videoHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_VIDEO_SURFACE, LayoutMetrics::kPanelInset, videoTop, right - LayoutMetrics::kPanelInset, videoHeight);
 
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_PLAY_PAUSE, LayoutMetrics::kPanelInset, playbackTop, 90, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_TIMELINE, LayoutMetrics::kPanelInset + 96, playbackTop + 1, (std::max)(140, right - LayoutMetrics::kPanelInset - 330), LayoutMetrics::kRowHeight + 2);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_POSITION_TEXT, right - 228, playbackTop + 2, 228, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_PLAY_PAUSE, LayoutMetrics::kPanelInset, playbackTop, 90, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_TIMELINE, LayoutMetrics::kPanelInset + 96, playbackTop + 1, (std::max)(140, right - LayoutMetrics::kPanelInset - 330), LayoutMetrics::kRowHeight + 2);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_POSITION_TEXT, right - 228, playbackTop + 2, 228, LayoutMetrics::kRowHeight);
 
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_VOLUME_LABEL, LayoutMetrics::kPanelInset, volumeTop, 60, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_VOLUME_SLIDER, LayoutMetrics::kPanelInset + 62, volumeTop, 170, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_VOLUME_LABEL, LayoutMetrics::kPanelInset, volumeTop, 60, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_VOLUME_SLIDER, LayoutMetrics::kPanelInset + 62, volumeTop, 170, LayoutMetrics::kRowHeight);
 
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_START_LABEL, LayoutMetrics::kPanelInset, clippingTop, 50, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_START_EDIT, LayoutMetrics::kPanelInset + 54, clippingTop, 74, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_SET_START, LayoutMetrics::kPanelInset + 136, clippingTop - 1, 90, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_START_LABEL, LayoutMetrics::kPanelInset, clippingTop, 50, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_START_EDIT, LayoutMetrics::kPanelInset + 54, clippingTop, 74, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_SET_START, LayoutMetrics::kPanelInset + 136, clippingTop - 1, 90, LayoutMetrics::kButtonHeight);
 
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_END_LABEL, LayoutMetrics::kPanelInset + 240, clippingTop, 40, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_END_EDIT, LayoutMetrics::kPanelInset + 284, clippingTop, 74, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_SET_END, LayoutMetrics::kPanelInset + 366, clippingTop - 1, 90, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_EXPORT, LayoutMetrics::kPanelInset, actionsTop - 1, 150, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_EXPORT_PRECISE, LayoutMetrics::kPanelInset + 160, actionsTop - 1, 170, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_OPEN_FOLDER, LayoutMetrics::kPanelInset + 340, actionsTop - 1, 110, LayoutMetrics::kButtonHeight);
-    MoveControl(ctx->clipsPanel, IDC_CLIPS_FFMPEG_WARNING, LayoutMetrics::kPanelInset + 460, actionsTop, (std::max)(0, right - LayoutMetrics::kPanelInset - 460), LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_END_LABEL, LayoutMetrics::kPanelInset + 240, clippingTop, 40, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_END_EDIT, LayoutMetrics::kPanelInset + 284, clippingTop, 74, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_SET_END, LayoutMetrics::kPanelInset + 366, clippingTop - 1, 90, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_EXPORT, LayoutMetrics::kPanelInset, actionsTop - 1, 150, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_EXPORT_PRECISE, LayoutMetrics::kPanelInset + 160, actionsTop - 1, 170, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_OPEN_FOLDER, LayoutMetrics::kPanelInset + 340, actionsTop - 1, 110, LayoutMetrics::kButtonHeight);
+    MoveControl(ctx->clips.panel, IDC_CLIPS_FFMPEG_WARNING, LayoutMetrics::kPanelInset + 460, actionsTop, (std::max)(0, right - LayoutMetrics::kPanelInset - 460), LayoutMetrics::kButtonHeight);
 }
 
 void LayoutKeybindsPanel(AppContext* ctx, int panelWidth, int panelHeight)
 {
-    if (!ctx || !ctx->keybindsPanel) {
+    if (!ctx || !ctx->keybinds.keybindsPanel) {
         return;
     }
-    MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_INFO, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, panelWidth - (2 * LayoutMetrics::kPanelInset), LayoutMetrics::kRowHeight);
-    MoveControl(ctx->keybindsPanel, IDC_CUSTOMIZE_THEME_LABEL, LayoutMetrics::kPanelInset, 54, 120, LayoutMetrics::kRowHeight);
-    MoveControl(ctx->keybindsPanel, IDC_CUSTOMIZE_THEME_COMBO, LayoutMetrics::kPanelInset + 130, 52, 280, 320);
-    MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_AUTOSAVE_HINT, LayoutMetrics::kPanelInset, panelHeight - 44, panelWidth - (2 * LayoutMetrics::kPanelInset), LayoutMetrics::kRowHeight);
+    MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_INFO, LayoutMetrics::kPanelInset, LayoutMetrics::kPanelInset, panelWidth - (2 * LayoutMetrics::kPanelInset), LayoutMetrics::kRowHeight);
+    MoveControl(ctx->keybinds.keybindsPanel, IDC_CUSTOMIZE_THEME_LABEL, LayoutMetrics::kPanelInset, 54, 120, LayoutMetrics::kRowHeight);
+    MoveControl(ctx->keybinds.keybindsPanel, IDC_CUSTOMIZE_THEME_COMBO, LayoutMetrics::kPanelInset + 130, 52, 280, 320);
+    MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_AUTOSAVE_HINT, LayoutMetrics::kPanelInset, panelHeight - 44, panelWidth - (2 * LayoutMetrics::kPanelInset), LayoutMetrics::kRowHeight);
     for (int index = 0; index < 3; ++index) {
         const int y = 104 + index * 44;
-        MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_LABEL + index, LayoutMetrics::kPanelInset, y, 160, LayoutMetrics::kRowHeight);
-        MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_VALUE + index, LayoutMetrics::kPanelInset + 170, y, 180, LayoutMetrics::kRowHeight);
-        MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_REBIND + index, LayoutMetrics::kPanelInset + 370, y, 100, LayoutMetrics::kRowHeight + 2);
-        MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_UNBIND + index, LayoutMetrics::kPanelInset + 480, y, 100, LayoutMetrics::kRowHeight + 2);
-        MoveControl(ctx->keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_RESET + index, LayoutMetrics::kPanelInset + 590, y, 100, LayoutMetrics::kRowHeight + 2);
+        MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_LABEL + index, LayoutMetrics::kPanelInset, y, 160, LayoutMetrics::kRowHeight);
+        MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_VALUE + index, LayoutMetrics::kPanelInset + 170, y, 180, LayoutMetrics::kRowHeight);
+        MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_REBIND + index, LayoutMetrics::kPanelInset + 370, y, 100, LayoutMetrics::kRowHeight + 2);
+        MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_UNBIND + index, LayoutMetrics::kPanelInset + 480, y, 100, LayoutMetrics::kRowHeight + 2);
+        MoveControl(ctx->keybinds.keybindsPanel, IDC_KEYBINDS_CREATE_CLIP_RESET + index, LayoutMetrics::kPanelInset + 590, y, 100, LayoutMetrics::kRowHeight + 2);
     }
 }
 
@@ -455,7 +455,7 @@ void LayoutKeybindsPanel(AppContext* ctx, int panelWidth, int panelHeight)
 
 void LayoutMainUi(AppContext* ctx, int clientWidth, int clientHeight)
 {
-    if (!ctx || !ctx->statusPanel || !ctx->recorderPanel || !ctx->chatPrivacyPanel || !ctx->recordingsPanel || !ctx->youtubePanel || !ctx->clipsPanel || !ctx->keybindsPanel || !ctx->aboutPanel) {
+    if (!ctx || !ctx->statusPanel || !ctx->recorderPanel || !ctx->chatPrivacy.privacyPanel || !ctx->recordings.panel || !ctx->youtube.panel || !ctx->clips.panel || !ctx->keybinds.keybindsPanel || !ctx->aboutPanel) {
         return;
     }
 
@@ -470,20 +470,20 @@ void LayoutMainUi(AppContext* ctx, int clientWidth, int clientHeight)
 
     MoveWindow(ctx->statusTabButton, outer, navY, navWidth, navHeight, TRUE);
     MoveWindow(ctx->configurationTabButton, outer, navY + 40, navWidth, navHeight, TRUE);
-    MoveWindow(ctx->chatPrivacyTabButton, outer, navY + 80, navWidth, navHeight, TRUE);
-    MoveWindow(ctx->recordingsTabButton, outer, navY + 120, navWidth, navHeight, TRUE);
-    MoveWindow(ctx->clipsTabButton, outer, navY + 160, navWidth, navHeight, TRUE);
-    MoveWindow(ctx->youtubeTabButton, outer, navY + 200, navWidth, navHeight, TRUE);
-    MoveWindow(ctx->keybindsTabButton, outer, navY + 240, navWidth, navHeight, TRUE);
+    MoveWindow(ctx->chatPrivacy.privacyTabButton, outer, navY + 80, navWidth, navHeight, TRUE);
+    MoveWindow(ctx->recordings.tabButton, outer, navY + 120, navWidth, navHeight, TRUE);
+    MoveWindow(ctx->clips.tabButton, outer, navY + 160, navWidth, navHeight, TRUE);
+    MoveWindow(ctx->youtube.tabButton, outer, navY + 200, navWidth, navHeight, TRUE);
+    MoveWindow(ctx->keybinds.keybindsTabButton, outer, navY + 240, navWidth, navHeight, TRUE);
     MoveWindow(ctx->aboutTabButton, outer, navY + 280, navWidth, navHeight, TRUE);
 
     MoveWindow(ctx->statusPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
     MoveWindow(ctx->recorderPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
-    MoveWindow(ctx->chatPrivacyPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
-    MoveWindow(ctx->recordingsPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
-    MoveWindow(ctx->youtubePanel, panelX, panelY, panelWidth, panelHeight, TRUE);
-    MoveWindow(ctx->clipsPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
-    MoveWindow(ctx->keybindsPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
+    MoveWindow(ctx->chatPrivacy.privacyPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
+    MoveWindow(ctx->recordings.panel, panelX, panelY, panelWidth, panelHeight, TRUE);
+    MoveWindow(ctx->youtube.panel, panelX, panelY, panelWidth, panelHeight, TRUE);
+    MoveWindow(ctx->clips.panel, panelX, panelY, panelWidth, panelHeight, TRUE);
+    MoveWindow(ctx->keybinds.keybindsPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
     MoveWindow(ctx->aboutPanel, panelX, panelY, panelWidth, panelHeight, TRUE);
 
     LayoutStatusPanel(ctx, panelWidth, panelHeight);

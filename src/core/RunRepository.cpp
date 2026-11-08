@@ -1,3 +1,4 @@
+#include "util/Strings.h"
 #include "core/RunRepository.h"
 
 #include "core/SettingsStore.h"
@@ -8,6 +9,7 @@
 #include <cstring>
 #include <iomanip>
 #include <sstream>
+#include <unordered_map>
 
 namespace bean::core {
 namespace {
@@ -95,13 +97,11 @@ bool LoadSqliteApi(SqliteApi& api, std::string& error)
 
 SqliteApi& GetSqliteApi()
 {
-    static SqliteApi api{};
-    static bool loaded = false;
-    static std::string loadError;
-    if (!loaded) {
-        LoadSqliteApi(api, loadError);
-        loaded = true;
-    }
+    static SqliteApi api = [] {
+        SqliteApi result{}; std::string error;
+        if (!LoadSqliteApi(result,error)) { if (result.dll) FreeLibrary(result.dll); return SqliteApi{}; }
+        return result;
+    }();
     return api;
 }
 
@@ -228,7 +228,7 @@ bool SetSqliteUserVersion(sqlite3* db, int version, std::string& error)
 }
 
 // Current schema revision. Bump when adding numbered migrations below.
-constexpr int kRunsDbUserVersion = 4;
+constexpr int kRunsDbUserVersion = 5;
 
 bool MigrateRunParticipantsSchema(sqlite3* db, std::string& error)
 {
@@ -324,6 +324,84 @@ bool MigrateRecordingIdentity(sqlite3* db, std::string& error)
     return true;
 }
 
+RunRecord ReadRunRow(SqliteApi& api, sqlite3_stmt* stmt)
+{
+    RunRecord record;
+    record.videoPath = bean::util::PathFromUtf8(reinterpret_cast<const char*>(api.column_text(stmt, 0)));
+    record.videoFileName = reinterpret_cast<const char*>(api.column_text(stmt, 1));
+    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 2)); text) {
+        record.triggerReason = text;
+    }
+    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 3)); text) {
+        record.stopReason = text;
+    }
+    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 4)); text) {
+        record.result = text;
+    }
+    record.recordingStartedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 5))).value_or(std::chrono::system_clock::time_point{});
+    record.recordingEndedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 6))).value_or(std::chrono::system_clock::time_point{});
+    record.mythicRunStartedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 7)));
+    record.mythicRunEndedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 8)));
+    if (api.column_type(stmt, 9) != SQLITE_NULL) {
+        record.challengeMapId = api.column_int(stmt, 9);
+    }
+    if (api.column_type(stmt, 10) != SQLITE_NULL) {
+        record.keystoneLevel = api.column_int(stmt, 10);
+    }
+    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 11)); text) {
+        record.dungeonName = text;
+    }
+    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 12)); text) {
+        if (*text != '\0') {
+            record.encoderPreset = text;
+        }
+    }
+    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 13)); text) {
+        if (*text != '\0') {
+            record.contentHash = text;
+        }
+    }
+    return record;
+}
+
+bool MigrateUtf8Paths(sqlite3* db, std::string& error)
+{
+    auto& api = GetSqliteApi();
+    if (!ExecuteSql(db,"BEGIN IMMEDIATE;",error)) return false;
+    const auto migrate = [&](const char* selectSql, const char* updateSql, bool fileNames) {
+        struct Row { int id; std::string path, name; };
+        std::vector<Row> rows;
+        sqlite3_stmt* statement = nullptr;
+        if (api.prepare_v2(db,selectSql,-1,&statement,nullptr) != SQLITE_OK) return false;
+        int code = SQLITE_OK;
+        while ((code = api.step(statement)) == SQLITE_ROW) {
+            const auto* path = reinterpret_cast<const char*>(api.column_text(statement,1));
+            const auto* name = fileNames ? reinterpret_cast<const char*>(api.column_text(statement,2)) : nullptr;
+            rows.push_back({api.column_int(statement,0),path ? path : "",name ? name : ""});
+        }
+        api.finalize(statement);
+        if (code != SQLITE_DONE || api.prepare_v2(db,updateSql,-1,&statement,nullptr) != SQLITE_OK) return false;
+        bool ok = true;
+        for (const auto& row : rows) {
+            const auto path = bean::util::ToUtf8(bean::util::PathFromUtf8(row.path));
+            const auto name = bean::util::ToUtf8(bean::util::PathFromUtf8(row.name));
+            if (path == row.path && (!fileNames || name == row.name)) continue;
+            api.reset(statement); api.clear_bindings(statement);
+            api.bind_text(statement,1,path.c_str(),-1,SQLITE_TRANSIENT);
+            if (fileNames) api.bind_text(statement,2,name.c_str(),-1,SQLITE_TRANSIENT);
+            api.bind_int(statement,fileNames ? 3 : 2,row.id);
+            if (api.step(statement) != SQLITE_DONE) { ok = false; break; }
+        }
+        api.finalize(statement); return ok;
+    };
+    if (!migrate("SELECT id, video_path, video_file_name FROM runs;","UPDATE runs SET video_path=?, video_file_name=? WHERE id=?;",true)
+        || !migrate("SELECT id, path FROM run_path_aliases;","UPDATE run_path_aliases SET path=? WHERE id=?;",false)) {
+        std::string rollback; ExecuteSql(db,"ROLLBACK;",rollback);
+        error = "Unable to migrate legacy recording paths; original database was preserved."; return false;
+    }
+    return ExecuteSql(db,"COMMIT;",error);
+}
+
 } // namespace
 
 RunRepository::RunRepository()
@@ -370,7 +448,7 @@ bool RunRepository::EnsureInitialized(std::string& error)
 
     auto& api = GetSqliteApi();
     sqlite3* db = nullptr;
-    const int openRc = api.open_v2(dbPath_.string().c_str(), &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+    const int openRc = api.open_v2(bean::util::ToUtf8(dbPath_).c_str(), &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
     if (openRc != SQLITE_OK || !db) {
         error = "Unable to open runs database.";
         if (db) {
@@ -448,6 +526,7 @@ bool RunRepository::EnsureInitialized(std::string& error)
             return false;
         }
     }
+    if (userVersion < 5 && !MigrateUtf8Paths(db,error)) { api.close(db); return false; }
     if (userVersion < kRunsDbUserVersion) {
         if (!SetSqliteUserVersion(db, kRunsDbUserVersion, error)) {
             api.close(db);
@@ -517,7 +596,7 @@ bool RunRepository::UpsertRun(const RunRecord& record, std::string& error)
         return false;
     }
 
-    api.bind_text(stmt, 1, record.videoPath.string().c_str(), -1, SQLITE_TRANSIENT);
+    api.bind_text(stmt, 1, bean::util::ToUtf8(record.videoPath).c_str(), -1, SQLITE_TRANSIENT);
     api.bind_text(stmt, 2, record.videoFileName.c_str(), -1, SQLITE_TRANSIENT);
     BindTextOrNull(stmt, 3, record.triggerReason.empty() ? std::optional<std::string>{} : std::optional<std::string>{record.triggerReason});
     BindTextOrNull(stmt, 4, record.stopReason.empty() ? std::optional<std::string>{} : std::optional<std::string>{record.stopReason});
@@ -549,7 +628,7 @@ bool RunRepository::UpsertRun(const RunRecord& record, std::string& error)
         ExecuteSql(db, "ROLLBACK;", error);
         return false;
     }
-    api.bind_text(findRunIdStmt, 1, record.videoPath.string().c_str(), -1, SQLITE_TRANSIENT);
+    api.bind_text(findRunIdStmt, 1, bean::util::ToUtf8(record.videoPath).c_str(), -1, SQLITE_TRANSIENT);
     const int runIdStepRc = api.step(findRunIdStmt);
     if (runIdStepRc != SQLITE_ROW) {
         api.finalize(findRunIdStmt);
@@ -620,12 +699,30 @@ bool RunRepository::UpsertRun(const RunRecord& record, std::string& error)
     return true;
 }
 
-bool RunRepository::SetContentHash(
+bool RunRepository::SetContentHash(const std::filesystem::path& videoPath, const std::string& contentHash, std::string& error)
+{
+    std::scoped_lock lock(mutex_); return SetContentHashLocked(videoPath,contentHash,error);
+}
+
+bool RunRepository::SetContentHashIfUnchanged(const std::filesystem::path& videoPath,
+    const std::filesystem::path& hashedFile, const std::string& contentHash,
+    std::uintmax_t size, std::filesystem::file_time_type writeTime, std::string& error)
+{
+    std::scoped_lock lock(mutex_);
+    std::error_code sizeError, timeError;
+    const auto currentSize = std::filesystem::file_size(hashedFile,sizeError);
+    const auto currentTime = std::filesystem::last_write_time(hashedFile,timeError);
+    if (sizeError || timeError || currentSize != size || currentTime != writeTime) {
+        error = "Recording changed while hashing."; return false;
+    }
+    return SetContentHashLocked(videoPath,contentHash,error);
+}
+
+bool RunRepository::SetContentHashLocked(
     const std::filesystem::path& videoPath,
     const std::string& contentHash,
     std::string& error)
 {
-    std::scoped_lock lock(mutex_);
     if (!EnsureInitialized(error)) {
         return false;
     }
@@ -644,7 +741,7 @@ bool RunRepository::SetContentHash(
         return false;
     }
     api.bind_text(stmt, 1, contentHash.c_str(), -1, SQLITE_TRANSIENT);
-    const auto pathText = videoPath.string();
+    const auto pathText = bean::util::ToUtf8(videoPath);
     api.bind_text(stmt, 2, pathText.c_str(), -1, SQLITE_TRANSIENT);
     const int stepRc = api.step(stmt);
     api.finalize(stmt);
@@ -675,8 +772,8 @@ bool RunRepository::RelocateRun(
         return false;
     }
 
-    const auto oldPathText = oldVideoPath.string();
-    const auto newPathText = newVideoPath.string();
+    const auto oldPathText = bean::util::ToUtf8(oldVideoPath);
+    const auto newPathText = bean::util::ToUtf8(newVideoPath);
     sqlite3_stmt* lookupStmt = nullptr;
     if (api.prepare_v2(
             db,
@@ -784,7 +881,7 @@ bool RunRepository::RelocateRun(
         ExecuteSql(db, "ROLLBACK;", error);
         return false;
     }
-    const auto newFileName = newVideoPath.filename().string();
+    const auto newFileName = bean::util::ToUtf8(newVideoPath.filename());
     api.bind_text(updateStmt, 1, newPathText.c_str(), -1, SQLITE_TRANSIENT);
     api.bind_text(updateStmt, 2, newFileName.c_str(), -1, SQLITE_TRANSIENT);
     api.bind_int(updateStmt, 3, runId);
@@ -831,7 +928,7 @@ std::optional<RunRecord> RunRepository::ReadRunByVideoPathLocked(
         error = "Unable to prepare run query statement.";
         return std::nullopt;
     }
-    const auto videoPathText = videoPath.string();
+    const auto videoPathText = bean::util::ToUtf8(videoPath);
     api.bind_text(stmt, 1, videoPathText.c_str(), -1, SQLITE_TRANSIENT);
     api.bind_text(stmt, 2, videoPathText.c_str(), -1, SQLITE_TRANSIENT);
 
@@ -841,41 +938,7 @@ std::optional<RunRecord> RunRepository::ReadRunByVideoPathLocked(
         return std::nullopt;
     }
 
-    RunRecord record;
-    record.videoPath = reinterpret_cast<const char*>(api.column_text(stmt, 0));
-    record.videoFileName = reinterpret_cast<const char*>(api.column_text(stmt, 1));
-    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 2)); text) {
-        record.triggerReason = text;
-    }
-    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 3)); text) {
-        record.stopReason = text;
-    }
-    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 4)); text) {
-        record.result = text;
-    }
-    record.recordingStartedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 5))).value_or(std::chrono::system_clock::time_point{});
-    record.recordingEndedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 6))).value_or(std::chrono::system_clock::time_point{});
-    record.mythicRunStartedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 7)));
-    record.mythicRunEndedAt = FromIsoUtc(reinterpret_cast<const char*>(api.column_text(stmt, 8)));
-    if (api.column_type(stmt, 9) != SQLITE_NULL) {
-        record.challengeMapId = api.column_int(stmt, 9);
-    }
-    if (api.column_type(stmt, 10) != SQLITE_NULL) {
-        record.keystoneLevel = api.column_int(stmt, 10);
-    }
-    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 11)); text) {
-        record.dungeonName = text;
-    }
-    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 12)); text) {
-        if (*text != '\0') {
-            record.encoderPreset = text;
-        }
-    }
-    if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 13)); text) {
-        if (*text != '\0') {
-            record.contentHash = text;
-        }
-    }
+    auto record = ReadRunRow(api, stmt);
     const int runId = api.column_int(stmt, 14);
 
     api.finalize(stmt);
@@ -925,7 +988,7 @@ std::optional<RunRecord> RunRepository::ReadRunByVideoPathLocked(
     api.bind_int(aliasStmt, 1, runId);
     while (api.step(aliasStmt) == SQLITE_ROW) {
         if (const auto* text = reinterpret_cast<const char*>(api.column_text(aliasStmt, 0)); text) {
-            record.pathAliases.emplace_back(text);
+            record.pathAliases.push_back(bean::util::PathFromUtf8(text));
         }
     }
     api.finalize(aliasStmt);
@@ -937,37 +1000,49 @@ std::vector<RunRecord> RunRepository::ListRuns(std::string& error)
 {
     std::scoped_lock lock(mutex_);
     std::vector<RunRecord> runs;
-    if (!EnsureInitialized(error)) {
-        return runs;
-    }
-
+    if (!EnsureInitialized(error)) return runs;
     auto& api = GetSqliteApi();
     auto* db = static_cast<sqlite3*>(db_);
-
-    // Collect the paths first, then reuse the single-row reader for each so the
-    // column mapping and participant join stay in one place.
-    const char* sql = "SELECT video_path FROM runs;";
-    sqlite3_stmt* stmt = nullptr;
-    if (api.prepare_v2(db, sql, -1, &stmt, nullptr) != SQLITE_OK || !stmt) {
-        error = "Unable to prepare run list statement.";
-        return runs;
-    }
-
-    std::vector<std::string> videoPaths;
-    while (api.step(stmt) == SQLITE_ROW) {
-        if (const auto* text = reinterpret_cast<const char*>(api.column_text(stmt, 0)); text) {
-            videoPaths.emplace_back(text);
+    std::unordered_map<int, std::size_t> byId;
+    const auto query = [&](const char* sql, auto consume) {
+        sqlite3_stmt* statement = nullptr;
+        if (api.prepare_v2(db,sql,-1,&statement,nullptr) != SQLITE_OK || !statement) {
+            error = "Unable to prepare recording snapshot."; return false;
         }
-    }
-    api.finalize(stmt);
-
-    runs.reserve(videoPaths.size());
-    for (const auto& videoPath : videoPaths) {
-        std::string rowError;
-        if (auto record = ReadRunByVideoPathLocked(videoPath, rowError); record.has_value()) {
-            runs.push_back(std::move(*record));
-        }
-    }
+        int code = SQLITE_OK;
+        while ((code = api.step(statement)) == SQLITE_ROW) consume(statement);
+        api.finalize(statement);
+        if (code != SQLITE_DONE) { error = "Unable to read recording snapshot."; return false; }
+        return true;
+    };
+    if (!query("SELECT video_path, video_file_name, trigger_reason, stop_reason, result, "
+        "recording_started_at_utc, recording_ended_at_utc, mythic_started_at_utc, mythic_ended_at_utc, "
+        "challenge_map_id, keystone_level, dungeon_name, encoder_preset, content_hash, id FROM runs;",
+        [&](sqlite3_stmt* row) { byId[api.column_int(row,14)] = runs.size(); runs.push_back(ReadRunRow(api,row)); })) return {};
+    if (!query("SELECT unit_guid, player_name, realm, region, spec_id, run_id FROM run_participants "
+        "ORDER BY run_id, COALESCE(player_name, ''), unit_guid;", [&](sqlite3_stmt* row) {
+            const auto found = byId.find(api.column_int(row,5));
+            if (found == byId.end()) return;
+            RunRecord::Participant participant;
+            const auto text = [&](int index) -> std::optional<std::string> {
+                const auto* value = reinterpret_cast<const char*>(api.column_text(row,index));
+                return value ? std::optional<std::string>(value) : std::nullopt;
+            };
+            participant.guid = text(0).value_or("");
+            participant.name = text(1); participant.realm = text(2); participant.region = text(3);
+            if (api.column_type(row,4) != SQLITE_NULL) {
+                participant.specId = api.column_int(row,4);
+                if (const auto info = log::ResolveSpecInfo(*participant.specId)) {
+                    participant.specName = info->specName; participant.className = info->className;
+                }
+            }
+            if (!participant.guid.empty()) runs[found->second].participants.push_back(std::move(participant));
+        })) return {};
+    if (!query("SELECT path, run_id FROM run_path_aliases ORDER BY id;", [&](sqlite3_stmt* row) {
+        const auto found = byId.find(api.column_int(row,1));
+        const auto* text = reinterpret_cast<const char*>(api.column_text(row,0));
+        if (found != byId.end() && text) runs[found->second].pathAliases.push_back(bean::util::PathFromUtf8(text));
+    })) return {};
     return runs;
 }
 

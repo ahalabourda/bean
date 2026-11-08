@@ -7,6 +7,7 @@
 #include <atomic>
 #include <filesystem>
 #include <mutex>
+#include <limits>
 #include <string>
 
 namespace bean::obs {
@@ -22,6 +23,7 @@ public:
     bool IsRecording() const override;
     std::string GetLastStartDiagnostics() const override;
     void Shutdown() override;
+    std::optional<RecorderEvent> PollEvent() override;
 
 private:
     bool ResolveObsInstallRoot(std::filesystem::path& root) const;
@@ -40,9 +42,13 @@ private:
         const std::string& micDebug,
         const std::string& blockerDebug,
         std::string& error);
+    bool WaitForOutputStop(std::string& error);
     void ReleaseObsObjects();
     void ShutdownObsCore();
 
+    static void OutputStopped(void* owner, void* calldata);
+    HANDLE outputStoppedEvent_ = nullptr;
+    std::atomic<int> outputStopCode_{(std::numeric_limits<int>::min)()};
     struct ObsApi;
 
     struct AppliedVideoConfig {

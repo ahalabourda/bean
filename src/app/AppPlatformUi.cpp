@@ -74,45 +74,45 @@ LRESULT CALLBACK PanelMessageForwarder(HWND panel, UINT message, WPARAM wParam, 
 
 void RefreshMicrophoneOptionsUi(AppContext* ctx)
 {
-    if (!ctx || !ctx->microphoneCombo || !ctx->microphoneCheck) {
+    if (!ctx || !ctx->configuration.microphoneCombo || !ctx->configuration.microphoneCheck) {
         return;
     }
 
-    const bool micEnabled = (SendMessageW(ctx->microphoneCheck, BM_GETCHECK, 0, 0) == BST_CHECKED);
-    const bool comboWasEnabled = IsWindowEnabled(ctx->microphoneCombo) != FALSE;
-    EnableWindow(ctx->microphoneCombo, micEnabled ? TRUE : FALSE);
+    const bool micEnabled = (SendMessageW(ctx->configuration.microphoneCheck, BM_GETCHECK, 0, 0) == BST_CHECKED);
+    const bool comboWasEnabled = IsWindowEnabled(ctx->configuration.microphoneCombo) != FALSE;
+    EnableWindow(ctx->configuration.microphoneCombo, micEnabled ? TRUE : FALSE);
     if (comboWasEnabled != micEnabled) {
-        RedrawWindow(ctx->microphoneCombo, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+        RedrawWindow(ctx->configuration.microphoneCombo, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
     }
-    if (ctx->microphoneNoiseSuppressionCheck) {
-        const bool noiseWasEnabled = IsWindowEnabled(ctx->microphoneNoiseSuppressionCheck) != FALSE;
-        EnableWindow(ctx->microphoneNoiseSuppressionCheck, micEnabled ? TRUE : FALSE);
+    if (ctx->configuration.microphoneNoiseSuppressionCheck) {
+        const bool noiseWasEnabled = IsWindowEnabled(ctx->configuration.microphoneNoiseSuppressionCheck) != FALSE;
+        EnableWindow(ctx->configuration.microphoneNoiseSuppressionCheck, micEnabled ? TRUE : FALSE);
         if (noiseWasEnabled != micEnabled) {
-            RedrawWindow(ctx->microphoneNoiseSuppressionCheck, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
+            RedrawWindow(ctx->configuration.microphoneNoiseSuppressionCheck, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
         }
     }
 }
 
 void RefreshMicrophoneDeviceOptionsUi(AppContext* ctx)
 {
-    if (!ctx || !ctx->microphoneCombo) {
+    if (!ctx || !ctx->configuration.microphoneCombo) {
         return;
     }
 
-    ctx->microphoneOptions = EnumerateMicrophoneOptions();
-    SendMessageW(ctx->microphoneCombo, CB_RESETCONTENT, 0, 0);
-    for (const auto& option : ctx->microphoneOptions) {
-        SendMessageW(ctx->microphoneCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(option.displayName.c_str()));
+    ctx->configuration.microphoneOptions = EnumerateMicrophoneOptions();
+    SendMessageW(ctx->configuration.microphoneCombo, CB_RESETCONTENT, 0, 0);
+    for (const auto& option : ctx->configuration.microphoneOptions) {
+        SendMessageW(ctx->configuration.microphoneCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(option.displayName.c_str()));
     }
 
     int selectedIndex = 0;
-    for (size_t i = 0; i < ctx->microphoneOptions.size(); ++i) {
-        if (ctx->microphoneOptions[i].deviceId == ctx->settings.microphoneDeviceId) {
+    for (size_t i = 0; i < ctx->configuration.microphoneOptions.size(); ++i) {
+        if (ctx->configuration.microphoneOptions[i].deviceId == ctx->services.settings.microphoneDeviceId) {
             selectedIndex = static_cast<int>(i);
             break;
         }
     }
-    SendMessageW(ctx->microphoneCombo, CB_SETCURSEL, static_cast<WPARAM>(selectedIndex), 0);
+    SendMessageW(ctx->configuration.microphoneCombo, CB_SETCURSEL, static_cast<WPARAM>(selectedIndex), 0);
     RefreshMicrophoneOptionsUi(ctx);
 }
 
@@ -286,31 +286,31 @@ std::pair<int, int> ScaleResolutionToHeight(int sourceWidth, int sourceHeight, i
 
 void RefreshRecordingResolutionOptions(AppContext* ctx)
 {
-    if (!ctx || !ctx->recordingResolutionCombo) {
+    if (!ctx || !ctx->configuration.recordingResolutionCombo) {
         return;
     }
 
-    const int previousHeight = ctx->settings.recordingResolutionHeight;
-    SendMessageW(ctx->recordingResolutionCombo, CB_RESETCONTENT, 0, 0);
+    const int previousHeight = ctx->services.settings.recordingResolutionHeight;
+    SendMessageW(ctx->configuration.recordingResolutionCombo, CB_RESETCONTENT, 0, 0);
     if (ctx->detectedWowClientWidth <= 0 || ctx->detectedWowClientHeight <= 0) {
         SendMessageW(
-            ctx->recordingResolutionCombo,
+            ctx->configuration.recordingResolutionCombo,
             CB_ADDSTRING,
             0,
             reinterpret_cast<LPARAM>(L"Waiting for WoW..."));
-        SendMessageW(ctx->recordingResolutionCombo, CB_SETCURSEL, 0, 0);
-        EnableWindow(ctx->recordingResolutionCombo, FALSE);
+        SendMessageW(ctx->configuration.recordingResolutionCombo, CB_SETCURSEL, 0, 0);
+        EnableWindow(ctx->configuration.recordingResolutionCombo, FALSE);
         return;
     }
 
-    EnableWindow(ctx->recordingResolutionCombo, !ctx->isRecording);
+    EnableWindow(ctx->configuration.recordingResolutionCombo, !ctx->isRecording);
     const auto addOption = [&](const std::wstring& label, int targetHeight) {
         const LRESULT index = SendMessageW(
-            ctx->recordingResolutionCombo,
+            ctx->configuration.recordingResolutionCombo,
             CB_ADDSTRING,
             0,
             reinterpret_cast<LPARAM>(label.c_str()));
-        SendMessageW(ctx->recordingResolutionCombo, CB_SETITEMDATA, static_cast<WPARAM>(index), targetHeight);
+        SendMessageW(ctx->configuration.recordingResolutionCombo, CB_SETITEMDATA, static_cast<WPARAM>(index), targetHeight);
     };
 
     addOption(
@@ -333,14 +333,14 @@ void RefreshRecordingResolutionOptions(AppContext* ctx)
     }
 
     LRESULT selectedIndex = 0;
-    const LRESULT itemCount = SendMessageW(ctx->recordingResolutionCombo, CB_GETCOUNT, 0, 0);
+    const LRESULT itemCount = SendMessageW(ctx->configuration.recordingResolutionCombo, CB_GETCOUNT, 0, 0);
     for (LRESULT i = 0; i < itemCount; ++i) {
-        if (SendMessageW(ctx->recordingResolutionCombo, CB_GETITEMDATA, static_cast<WPARAM>(i), 0)
+        if (SendMessageW(ctx->configuration.recordingResolutionCombo, CB_GETITEMDATA, static_cast<WPARAM>(i), 0)
             == previousHeight) {
             selectedIndex = i;
             break;
         }
     }
-    SendMessageW(ctx->recordingResolutionCombo, CB_SETCURSEL, static_cast<WPARAM>(selectedIndex), 0);
+    SendMessageW(ctx->configuration.recordingResolutionCombo, CB_SETCURSEL, static_cast<WPARAM>(selectedIndex), 0);
 }
 

@@ -6,7 +6,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # When ON (default), the app wires LibObsRecorderEngine at startup. When OFF,
-# it uses MockRecorderEngine instead ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¾Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€šÃ‚Â¦ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â useful for CI machines without OBS.
 option(BEAN_ENABLE_LIBOBS "Use LibObsRecorderEngine in the app (OFF = MockRecorderEngine)" ON)
 option(BEAN_ENABLE_VELOPACK "Enable Velopack updater integration" OFF)
 
@@ -19,6 +18,7 @@ configure_file(
 )
 
 add_library(bean_core
+    src/core/ProcessRunner.cpp
     src/core/ClipExportService.cpp
     src/core/FileHash.cpp
     src/core/GameEnvironment.cpp
@@ -33,6 +33,10 @@ add_library(bean_core
     src/log/CombatLogWatcher.cpp
     src/log/MythicRunDetector.cpp
     src/obs/MockRecorderEngine.cpp
+    src/obs/ObsInternals.cpp
+    src/obs/ObsCapture.cpp
+    src/obs/ObsOutput.cpp
+    src/obs/ObsRuntime.cpp
     src/obs/LibObsRecorderEngine.cpp
     src/util/Json.cpp
     src/util/Strings.cpp
@@ -50,9 +54,14 @@ if(BEAN_ENABLE_LIBOBS)
     target_compile_definitions(bean_core PUBLIC BEAN_ENABLE_LIBOBS=1)
 endif()
 
-add_executable(bean_app WIN32
+add_library(bean_ui STATIC
     src/app/AppChatPrivacy.cpp
     src/app/AppChatPreview.cpp
+    src/app/AppCommandController.cpp
+    src/app/AppResultsController.cpp
+    src/app/AppLibraryController.cpp
+    src/app/AppConfigurationController.cpp
+    src/app/AppUpdateController.cpp
     src/app/AppApplication.cpp
     src/app/AppClips.cpp
     src/app/AppKeybinds.cpp
@@ -68,7 +77,13 @@ add_executable(bean_app WIN32
     src/app/AppTabs.cpp
     src/app/AppTheme.cpp
     src/app/AppYouTubeController.cpp
-    src/app/main.cpp
+    src/app/AppTooltips.cpp
+    src/app/ui/Glyphs.cpp
+    src/app/ui/BeanTextBox.cpp
+    src/app/ui/BeanComboBox.cpp
+    src/app/AppFileLists.cpp
+    src/app/ui/BeanFileList.cpp
+    src/app/ui/ThemeResources.cpp
     src/app/AppDraw.cpp
     src/app/AppIconsTaskbar.cpp
     src/app/AppLayout.cpp
@@ -79,6 +94,14 @@ add_executable(bean_app WIN32
     src/app/AppStatusLog.cpp
     src/app/AppUtilities.cpp
 )
+target_include_directories(bean_ui PRIVATE "${BEAN_GENERATED_DIR}")
+if(MSVC)
+    target_compile_options(bean_ui PRIVATE /MP4)
+    target_compile_options(bean_core PRIVATE /MP4)
+endif()
+target_link_libraries(bean_ui PUBLIC bean_core Comctl32 Shell32 Ole32 Mf Mfplat Mfreadwrite Mfuuid Shlwapi Msimg32 Uxtheme Dwmapi)
+add_executable(bean_app WIN32 src/app/main.cpp)
+target_link_libraries(bean_app PRIVATE bean_ui)
 set_target_properties(bean_app PROPERTIES OUTPUT_NAME "bean")
 if(BEAN_ENABLE_LIBOBS)
     target_compile_definitions(bean_app PRIVATE BEAN_ENABLE_LIBOBS=1)
@@ -93,7 +116,7 @@ if(EXISTS "${BEAN_EMBEDDED_ICON}")
         @ONLY
     )
     target_sources(bean_app PRIVATE "${BEAN_GENERATED_DIR}/bean_app_icon.rc")
-    target_compile_definitions(bean_app PRIVATE BEAN_HAS_EMBEDDED_ICON=1)
+    target_compile_definitions(bean_ui PRIVATE BEAN_HAS_EMBEDDED_ICON=1)
 else()
     message(STATUS "No app icon found at assets/icons/bean-logo.ico; executable icon resource will be skipped.")
 endif()
@@ -125,12 +148,12 @@ if(BEAN_ENABLE_VELOPACK)
         message(FATAL_ERROR "BEAN_ENABLE_VELOPACK is ON but BEAN_VELOPACK_SDK_DIR is not set")
     endif()
 
-    target_compile_definitions(bean_app PRIVATE BEAN_ENABLE_VELOPACK=1)
+    target_compile_definitions(bean_ui PRIVATE BEAN_ENABLE_VELOPACK=1)
     if(BEAN_VELOPACK_UPDATE_URL)
-        target_compile_definitions(bean_app PRIVATE BEAN_VELOPACK_UPDATE_URL="${BEAN_VELOPACK_UPDATE_URL}")
+        target_compile_definitions(bean_ui PRIVATE BEAN_VELOPACK_UPDATE_URL="${BEAN_VELOPACK_UPDATE_URL}")
     endif()
 
-    target_include_directories(bean_app PRIVATE "${BEAN_VELOPACK_SDK_DIR}/include")
+    target_include_directories(bean_ui PRIVATE "${BEAN_VELOPACK_SDK_DIR}/include")
     find_library(BEAN_VELOPACK_LIBRARY
         NAMES
             velopack_libc_win_x64_msvc.dll.lib
@@ -140,7 +163,7 @@ if(BEAN_ENABLE_VELOPACK)
         PATHS "${BEAN_VELOPACK_SDK_DIR}/lib" "${BEAN_VELOPACK_SDK_DIR}/lib-static"
         NO_DEFAULT_PATH
         REQUIRED)
-    target_link_libraries(bean_app PRIVATE "${BEAN_VELOPACK_LIBRARY}")
+    target_link_libraries(bean_ui PRIVATE "${BEAN_VELOPACK_LIBRARY}")
 
     set(BEAN_VELOPACK_DLL "")
     foreach(candidate
@@ -187,15 +210,8 @@ add_executable(bean_app_helpers_tests
 target_link_libraries(bean_app_helpers_tests PRIVATE bean_core)
 target_include_directories(bean_app_helpers_tests PRIVATE src)
 
-add_executable(bean_app_contract_tests
-    tests/AppContractTests.cpp
-    src/app/AppLiveStatus.cpp
-    src/app/AppRecordingHelpers.cpp
-    src/app/ClipPreviewEngine.cpp
-)
-target_link_libraries(bean_app_contract_tests PRIVATE bean_core)
-target_link_libraries(bean_app_contract_tests PRIVATE Comctl32 Shell32 Ole32 Mf Mfplat Mfreadwrite Mfuuid Shlwapi)
-target_include_directories(bean_app_contract_tests PRIVATE src)
+add_executable(bean_app_contract_tests tests/AppContractTests.cpp)
+target_link_libraries(bean_app_contract_tests PRIVATE bean_ui)
 
 enable_testing()
 add_test(NAME mythic_detector_tests COMMAND bean_tests)
@@ -203,3 +219,7 @@ add_test(NAME core_public_api_tests COMMAND bean_core_public_api_tests)
 add_test(NAME core_logic_tests COMMAND bean_core_logic_tests)
 add_test(NAME app_helpers_tests COMMAND bean_app_helpers_tests)
 add_test(NAME app_contract_tests COMMAND bean_app_contract_tests)
+
+add_executable(bean_regression_tests tests/RegressionTests.cpp)
+target_link_libraries(bean_regression_tests PRIVATE bean_ui)
+add_test(NAME regression_tests COMMAND bean_regression_tests)

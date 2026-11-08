@@ -15,9 +15,9 @@ bean::core::Keybind* KeybindForIndex(AppContext* ctx, int index)
         return nullptr;
     }
     switch (index) {
-    case 0: return &ctx->settings.clipKeybind;
-    case 1: return &ctx->settings.manualStartKeybind;
-    case 2: return &ctx->settings.manualStopKeybind;
+    case 0: return &ctx->services.settings.clipKeybind;
+    case 1: return &ctx->services.settings.manualStartKeybind;
+    case 2: return &ctx->services.settings.manualStopKeybind;
     default: return nullptr;
     }
 }
@@ -93,10 +93,10 @@ void PushKeybindsToUi(AppContext* ctx)
     }
     for (int index = 0; index < 3; ++index) {
         const auto* keybind = KeybindForIndex(ctx, index);
-        if (keybind && ctx->keybindValueLabels[static_cast<size_t>(index)]) {
+        if (keybind && ctx->keybinds.keybindValueLabels[static_cast<size_t>(index)]) {
             const auto text = FormatKeybind(*keybind);
             UpdateTransparentStaticText(
-                ctx->keybindValueLabels[static_cast<size_t>(index)],
+                ctx->keybinds.keybindValueLabels[static_cast<size_t>(index)],
                 text.c_str());
         }
     }
@@ -132,11 +132,11 @@ void SaveKeybindSettings(AppContext* ctx)
         return;
     }
     std::string error;
-    if (!ctx->settingsStore.Save(ctx->settings, error)) {
+    if (!ctx->services.settingsStore.Save(ctx->services.settings, error)) {
         SetStatus(ctx, std::wstring(L"Keybind save failed: ") + ToWide(error));
         return;
     }
-    ctx->orchestrator->ApplySettings(ctx->settings);
+    ctx->services.orchestrator->ApplySettingsAsync(ctx->services.settings);
     PushKeybindsToUi(ctx);
     RegisterConfiguredHotkeys(ctx);
 }
@@ -149,8 +149,8 @@ void BeginKeybindCapture(AppContext* ctx, int index)
     UnregisterHotKey(ctx->mainWindow, kClipHotkeyId);
     UnregisterHotKey(ctx->mainWindow, kManualStartHotkeyId);
     UnregisterHotKey(ctx->mainWindow, kManualStopHotkeyId);
-    ctx->listeningKeybindIndex = index;
-    const auto button = ctx->keybindRebindButtons[static_cast<size_t>(index)];
+    ctx->keybinds.listeningKeybindIndex = index;
+    const auto button = ctx->keybinds.keybindRebindButtons[static_cast<size_t>(index)];
     if (button) {
         SetWindowTextW(button, L"Press a key...");
     }
@@ -162,8 +162,8 @@ void UnbindKeybind(AppContext* ctx, int index)
 {
     if (auto* keybind = KeybindForIndex(ctx, index)) {
         *keybind = {};
-        if (ctx->listeningKeybindIndex == index) {
-            ctx->listeningKeybindIndex.reset();
+        if (ctx->keybinds.listeningKeybindIndex == index) {
+            ctx->keybinds.listeningKeybindIndex.reset();
         }
         SaveKeybindSettings(ctx);
         SetStatus(ctx, L"Keybind unbound.");
@@ -182,8 +182,8 @@ void ResetKeybind(AppContext* ctx, int index)
     };
     if (auto* keybind = KeybindForIndex(ctx, index)) {
         *keybind = defaults[index];
-        if (ctx->listeningKeybindIndex == index) {
-            ctx->listeningKeybindIndex.reset();
+        if (ctx->keybinds.listeningKeybindIndex == index) {
+            ctx->keybinds.listeningKeybindIndex.reset();
         }
         SaveKeybindSettings(ctx);
         SetStatus(ctx, L"Keybind reset to its default.");
@@ -192,7 +192,7 @@ void ResetKeybind(AppContext* ctx, int index)
 
 bool CaptureKeybindKey(AppContext* ctx, WPARAM virtualKey)
 {
-    if (!ctx || !ctx->listeningKeybindIndex.has_value()) {
+    if (!ctx || !ctx->keybinds.listeningKeybindIndex.has_value()) {
         return false;
     }
     switch (virtualKey) {
@@ -211,9 +211,9 @@ bool CaptureKeybindKey(AppContext* ctx, WPARAM virtualKey)
     default:
         break;
     }
-    auto* keybind = KeybindForIndex(ctx, *ctx->listeningKeybindIndex);
+    auto* keybind = KeybindForIndex(ctx, *ctx->keybinds.listeningKeybindIndex);
     if (!keybind) {
-        ctx->listeningKeybindIndex.reset();
+        ctx->keybinds.listeningKeybindIndex.reset();
         return true;
     }
     UINT modifiers = 0;
@@ -225,8 +225,8 @@ bool CaptureKeybindKey(AppContext* ctx, WPARAM virtualKey)
         modifiers,
         static_cast<std::uint32_t>(virtualKey)
     };
-    ctx->listeningKeybindIndex.reset();
-    for (const auto button : ctx->keybindRebindButtons) {
+    ctx->keybinds.listeningKeybindIndex.reset();
+    for (const auto button : ctx->keybinds.keybindRebindButtons) {
         if (button) {
             SetWindowTextW(button, L"Rebind");
         }

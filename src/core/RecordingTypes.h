@@ -2,9 +2,13 @@
 
 namespace bean::core {
 
+enum class RecordingEvent { Started, Stopped, AutoStartFailed, BackendFailed, ClipCreated, MediaChanged };
+
 enum class OrchestratorState {
     Idle,
     Armed,
+    Starting,
+    Stopping,
     Recording
 };
 
@@ -19,7 +23,8 @@ enum class RecordingStopReason {
     CombatLogIdleTimeout,
     MythicSuccess,
     MythicFailure,
-    MythicRestart
+    MythicRestart,
+    BackendFailure
 };
 
 } // namespace bean::core

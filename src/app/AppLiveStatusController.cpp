@@ -21,17 +21,19 @@ using bean::util::ToWide;
 bool DetectAdvancedCombatLoggingForUi(const AppContext* ctx)
 {
     return bean::core::IsAdvancedCombatLoggingEnabled(
-        ctx ? ctx->settings.wowInstallDirectory : std::filesystem::path{},
+        ctx ? ctx->services.settings.wowInstallDirectory : std::filesystem::path{},
         ctx ? ctx->detectedWowEdition : bean::core::WowEdition::Unknown);
 }
 
 void RefreshLiveStatus(AppContext* ctx)
 {
-    if (!ctx || !ctx->orchestrator) {
+    if (!ctx || !ctx->services.orchestrator) {
         return;
     }
 
     const auto now = std::chrono::steady_clock::now();
+    const auto recordingState = ctx->services.orchestrator->GetState();
+    const bool transitioning = recordingState == bean::core::OrchestratorState::Starting || recordingState == bean::core::OrchestratorState::Stopping;
     const bool wasMonitoring = ctx->isMonitoring;
     const bool wasRecording = ctx->isRecording;
     const bool warcraftRecorderWasDetected = ctx->warcraftRecorderDetected;
@@ -45,22 +47,23 @@ void RefreshLiveStatus(AppContext* ctx)
         ctx->warcraftRecorderLastCheckedAt = now;
         warcraftRecorderStatusRefreshed = true;
     }
-    bool monitoring = ctx->orchestrator->IsMonitoring();
+    bool monitoring = ctx->services.orchestrator->IsMonitoring();
     if (ctx->alwaysOnMonitoring
         && !ctx->warcraftRecorderDetected
         && !monitoring
+        && !transitioning && !ctx->isRecording
         && (!ctx->monitoringLastStartAttemptAt.has_value()
             || (now - *ctx->monitoringLastStartAttemptAt) >= kMonitoringRetryInterval)) {
         ctx->monitoringLastStartAttemptAt = now;
-        ctx->orchestrator->ApplySettings(ctx->settings);
+        ctx->services.orchestrator->ApplySettingsAsync(ctx->services.settings);
         std::string monitoringError;
-        ctx->orchestrator->StartMonitoring(monitoringError);
-        monitoring = ctx->orchestrator->IsMonitoring();
+        ctx->services.orchestrator->StartMonitoringAsync(monitoringError);
+        monitoring = ctx->services.orchestrator->IsMonitoring();
     } else if (monitoring) {
         ctx->monitoringLastStartAttemptAt.reset();
     }
-    const bool recording = (ctx->orchestrator->GetState() == bean::core::OrchestratorState::Recording);
-    const auto recordingSessionId = ctx->orchestrator->GetRecordingSessionId();
+    const bool recording = (ctx->services.orchestrator->GetState() == bean::core::OrchestratorState::Recording);
+    const auto recordingSessionId = ctx->services.orchestrator->GetRecordingSessionId();
     const auto previousRecordingSessionId = ctx->activeRecordingSessionId;
 
     if (recording && (!ctx->isRecording || ctx->activeRecordingSessionId != recordingSessionId)) {
@@ -92,7 +95,7 @@ void RefreshLiveStatus(AppContext* ctx)
     const int wowWasWidth = ctx->detectedWowClientWidth;
     const int wowWasHeight = ctx->detectedWowClientHeight;
     bool wowStatusRefreshed = false;
-    if (!ctx->isRecording
+    if (!ctx->isRecording && !transitioning
         && (!ctx->wowWindowLastCheckedAt.has_value()
             || (now - *ctx->wowWindowLastCheckedAt) >= kWowWindowPollInterval)) {
         const auto wowSize = GetWowClientSizeForUi();
@@ -104,26 +107,26 @@ void RefreshLiveStatus(AppContext* ctx)
             : bean::core::WowEdition::Unknown;
         ctx->detectedWowClientWidth = wowSize.has_value() ? wowSize->width : 0;
         ctx->detectedWowClientHeight = wowSize.has_value() ? wowSize->height : 0;
-        ctx->settings.detectedWowClientWidth = ctx->detectedWowClientWidth;
-        ctx->settings.detectedWowClientHeight = ctx->detectedWowClientHeight;
-        ctx->settings.detectedWowEdition = ctx->detectedWowEdition;
-        ctx->orchestrator->ApplySettings(ctx->settings);
+        ctx->services.settings.detectedWowClientWidth = ctx->detectedWowClientWidth;
+        ctx->services.settings.detectedWowClientHeight = ctx->detectedWowClientHeight;
+        ctx->services.settings.detectedWowEdition = ctx->detectedWowEdition;
+        ctx->services.orchestrator->ApplySettingsAsync(ctx->services.settings);
         ctx->wowWindowLastCheckedAt = now;
         wowStatusRefreshed = true;
     }
     if (wowStatusRefreshed
         && wowWasEdition != ctx->detectedWowEdition
         && monitoring
-        && !ctx->isRecording) {
+        && !ctx->isRecording && !transitioning) {
         // The watcher owns an open handle to the selected flavor's directory.
         // Restart it when the player switches between Retail and PTR.
-        ctx->orchestrator->StopMonitoring();
+        ctx->services.orchestrator->StopMonitoringAsync();
         monitoring = false;
         if (ctx->alwaysOnMonitoring) {
             std::string monitoringError;
-            ctx->orchestrator->ApplySettings(ctx->settings);
-            ctx->orchestrator->StartMonitoring(monitoringError);
-            monitoring = ctx->orchestrator->IsMonitoring();
+            ctx->services.orchestrator->ApplySettingsAsync(ctx->services.settings);
+            ctx->services.orchestrator->StartMonitoringAsync(monitoringError);
+            monitoring = ctx->services.orchestrator->IsMonitoring();
         }
     }
     ctx->isMonitoring = monitoring;
@@ -175,12 +178,12 @@ void RefreshLiveStatus(AppContext* ctx)
         }
         UpdateTransparentStaticText(ctx->wowWindowText, wowStatusText.c_str());
     }
-    if (ctx->gameResolutionText) {
+    if (ctx->configuration.gameResolutionText) {
         const std::wstring gameResolutionText = ctx->wowWindowDetected
             ? std::to_wstring(ctx->detectedWowClientWidth) + L" \u00D7 "
                 + std::to_wstring(ctx->detectedWowClientHeight)
             : L"Unavailable - WoW not detected";
-        UpdateTransparentStaticText(ctx->gameResolutionText, gameResolutionText.c_str());
+        UpdateTransparentStaticText(ctx->configuration.gameResolutionText, gameResolutionText.c_str());
     }
     if (recordingStateChanged
         || wowWasWidth != ctx->detectedWowClientWidth
@@ -312,18 +315,18 @@ void RefreshLiveStatus(AppContext* ctx)
             InvalidateRect(ctx->lengthValue, nullptr, FALSE);
         }
     }
-    if (recordingStateChanged && ctx->chatPreview) {
-        ctx->chatPreviewLastInvalidateAt.reset();
-        InvalidateRect(ctx->chatPreview, nullptr, FALSE);
+    if (recordingStateChanged && ctx->chatPrivacy.preview) {
+        ctx->chatPrivacy.previewLastInvalidateAt.reset();
+        InvalidateRect(ctx->chatPrivacy.preview, nullptr, FALSE);
     }
-    if (ctx->chatPreview && ctx->activeTab == AppContext::MainTab::ChatPrivacy && !ctx->isRecording) {
-        if (!ctx->chatPreviewLastInvalidateAt.has_value()
-            || (now - *ctx->chatPreviewLastInvalidateAt) >= kChatPreviewInvalidateInterval) {
-            InvalidateRect(ctx->chatPreview, nullptr, FALSE);
-            ctx->chatPreviewLastInvalidateAt = now;
+    if (ctx->chatPrivacy.preview && ctx->activeTab == AppContext::MainTab::ChatPrivacy && !ctx->isRecording) {
+        if (!ctx->chatPrivacy.previewLastInvalidateAt.has_value()
+            || (now - *ctx->chatPrivacy.previewLastInvalidateAt) >= kChatPreviewInvalidateInterval) {
+            InvalidateRect(ctx->chatPrivacy.preview, nullptr, FALSE);
+            ctx->chatPrivacy.previewLastInvalidateAt = now;
         }
     } else {
-        ctx->chatPreviewLastInvalidateAt.reset();
+        ctx->chatPrivacy.previewLastInvalidateAt.reset();
     }
 
     ApplyTaskbarOverlayState(ctx);

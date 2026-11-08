@@ -16,6 +16,8 @@ std::wstring ToWide(std::string_view utf8);
 std::string ToUtf8(const std::wstring& wide);
 std::string ToUtf8(const wchar_t* wide);
 std::string ToUtf8(const std::filesystem::path& path);
+std::filesystem::path PathFromUtf8(std::string_view value);
+std::wstring GetEnvironmentWide(const std::wstring& name);
 
 // Removes leading and trailing spaces, tabs, carriage returns and newlines.
 std::string Trim(std::string_view value);

@@ -16,13 +16,13 @@ int QueryClipPositionMs(const AppContext* ctx, int fallback = 0);
 void RefreshClipsPlaybackControls(AppContext* ctx);
 void BeginClipExport(AppContext* ctx, bool precise);
 bool LoadClipFromSelection(AppContext* ctx, bool reportStatus = true);
-void RefreshClipsSourceList(AppContext* ctx);
+void RefreshClipsSourceList(AppContext* ctx, bool refresh = true);
 void SyncClipTimelineFromPlayback(AppContext* ctx);
-void SetClipsExportStatus(AppContext* ctx, AppContext::ClipExportStatus status, const std::wstring& text);
+void SetClipsExportStatus(AppContext* ctx, ClipsState::ClipExportStatus status, const std::wstring& text);
 void ClearClipsExportStatus(AppContext* ctx);
 
 std::optional<std::filesystem::path> ResolveFfmpegExecutablePath(AppContext* ctx);
-bool IsFfmpegExecutableRunnable(const std::filesystem::path& executablePath);
+bool IsFfmpegExecutableRunnable(const std::filesystem::path& executablePath, const std::function<bool()>& cancelled = {});
 
 void DrawClipsSlider(const DRAWITEMSTRUCT* drawInfo, const AppContext* ctx, bool isTimeline);
 LRESULT CALLBACK ClipsSliderSubclassProc(

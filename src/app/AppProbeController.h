@@ -29,6 +29,7 @@ struct DiskSpaceProbeResult {
 };
 
 struct RecordingReconciliationResult {
+    bool finished = false;
     std::uint64_t requestId = 0;
     std::size_t hashedCount = 0;
     std::size_t relocatedCount = 0;

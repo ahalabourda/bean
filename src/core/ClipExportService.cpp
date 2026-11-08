@@ -1,3 +1,5 @@
+#include "core/ProcessRunner.h"
+#include "util/Strings.h"
 #include "core/ClipExportService.h"
 
 #include <windows.h>
@@ -11,15 +13,17 @@
 #include <unordered_map>
 #include <unordered_set>
 
-namespace bean::core {
-namespace {
+namespace bean::core
+{
+namespace
+{
 
 constexpr auto kMinCheapTrimSeconds = std::chrono::seconds(5);
 constexpr int kMinClipDurationSeconds = 1;
 constexpr int kMaxClipDurationSeconds = 3600;
 constexpr DWORD kFfmpegProcessTimeoutMs = 30 * 60 * 1000;
 
-std::string FormatWallClock(const std::chrono::system_clock::time_point& value)
+std::string FormatWallClock(const std::chrono::system_clock::time_point &value)
 {
     const auto time = std::chrono::system_clock::to_time_t(value);
     std::tm tm{};
@@ -32,20 +36,20 @@ std::string FormatWallClock(const std::chrono::system_clock::time_point& value)
 std::string FormatDurationClock(std::chrono::seconds duration)
 {
     auto total = duration.count();
-    if (total < 0) {
+    if (total < 0)
+    {
         total = 0;
     }
     const auto hours = total / 3600;
     const auto minutes = (total % 3600) / 60;
     const auto seconds = total % 60;
     std::ostringstream os;
-    os << std::setfill('0') << std::setw(2) << hours
-       << ":" << std::setw(2) << minutes
-       << ":" << std::setw(2) << seconds;
+    os << std::setfill('0') << std::setw(2) << hours << ":" << std::setw(2) << minutes << ":" << std::setw(2)
+       << seconds;
     return os.str();
 }
 
-std::wstring QuoteArg(const std::filesystem::path& path)
+std::wstring QuoteArg(const std::filesystem::path &path)
 {
     return L"\"" + path.wstring() + L"\"";
 }
@@ -57,7 +61,7 @@ std::string FormatWinExitCode(DWORD exitCode)
     return os.str();
 }
 
-std::int64_t ToEpochMilliseconds(const std::chrono::system_clock::time_point& value)
+std::int64_t ToEpochMilliseconds(const std::chrono::system_clock::time_point &value)
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(value.time_since_epoch()).count();
 }
@@ -70,9 +74,10 @@ std::chrono::system_clock::time_point FromEpochMilliseconds(std::int64_t value)
 std::vector<std::filesystem::path> ResolveFfmpegExecutableCandidates()
 {
     std::vector<std::filesystem::path> candidates;
-    const auto existsExe = [](const std::filesystem::path& candidate) -> std::optional<std::filesystem::path> {
+    const auto existsExe = [](const std::filesystem::path &candidate) -> std::optional<std::filesystem::path> {
         std::error_code ec;
-        if (!candidate.empty() && std::filesystem::exists(candidate, ec) && !ec) {
+        if (!candidate.empty() && std::filesystem::exists(candidate, ec) && !ec)
+        {
             return candidate;
         }
         return std::nullopt;
@@ -80,9 +85,11 @@ std::vector<std::filesystem::path> ResolveFfmpegExecutableCandidates()
 
     wchar_t modulePath[MAX_PATH] = {};
     const DWORD moduleLen = GetModuleFileNameW(nullptr, modulePath, static_cast<DWORD>(std::size(modulePath)));
-    if (moduleLen > 0) {
+    if (moduleLen > 0)
+    {
         const auto localCandidate = std::filesystem::path(modulePath).parent_path() / "ffmpeg.exe";
-        if (const auto resolved = existsExe(localCandidate); resolved.has_value()) {
+        if (const auto resolved = existsExe(localCandidate); resolved.has_value())
+        {
             candidates.push_back(resolved->lexically_normal());
         }
     }
@@ -90,149 +97,42 @@ std::vector<std::filesystem::path> ResolveFfmpegExecutableCandidates()
     return candidates;
 }
 
-bool WaitForProcessExit(HANDLE process, DWORD& exitCode)
-{
-    const DWORD waitResult = WaitForSingleObject(process, kFfmpegProcessTimeoutMs);
-    if (waitResult == WAIT_TIMEOUT) {
-        TerminateProcess(process, ERROR_TIMEOUT);
-        WaitForSingleObject(process, 5000);
-        exitCode = ERROR_TIMEOUT;
-        return false;
-    }
-    if (waitResult != WAIT_OBJECT_0) {
-        exitCode = GetLastError();
-        return false;
-    }
-    return GetExitCodeProcess(process, &exitCode) != 0;
-}
-
-bool RunProcessAndWait(const std::wstring& commandLine, DWORD& exitCode)
-{
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    PROCESS_INFORMATION processInfo{};
-    std::wstring mutableCommandLine = commandLine;
-    if (!CreateProcessW(
-            nullptr,
-            mutableCommandLine.data(),
-            nullptr,
-            nullptr,
-            FALSE,
-            CREATE_NO_WINDOW,
-            nullptr,
-            nullptr,
-            &startupInfo,
-            &processInfo)) {
-        return false;
-    }
-
-    const bool gotCode = WaitForProcessExit(processInfo.hProcess, exitCode);
-    CloseHandle(processInfo.hThread);
-    CloseHandle(processInfo.hProcess);
-    return gotCode;
-}
-
-bool RunProcessAndCapture(
-    const std::wstring& commandLine,
-    const std::filesystem::path& capturePath,
-    DWORD& exitCode)
-{
-    SECURITY_ATTRIBUTES securityAttributes{};
-    securityAttributes.nLength = sizeof(securityAttributes);
-    securityAttributes.bInheritHandle = TRUE;
-    HANDLE captureFile = CreateFileW(
-        capturePath.wstring().c_str(),
-        GENERIC_WRITE,
-        FILE_SHARE_READ | FILE_SHARE_WRITE,
-        &securityAttributes,
-        CREATE_ALWAYS,
-        FILE_ATTRIBUTE_NORMAL,
-        nullptr);
-    if (captureFile == INVALID_HANDLE_VALUE) {
-        return false;
-    }
-
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    startupInfo.dwFlags = STARTF_USESTDHANDLES;
-    startupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    startupInfo.hStdOutput = captureFile;
-    startupInfo.hStdError = captureFile;
-    PROCESS_INFORMATION processInfo{};
-    std::wstring mutableCommandLine = commandLine;
-    const BOOL created = CreateProcessW(
-        nullptr,
-        mutableCommandLine.data(),
-        nullptr,
-        nullptr,
-        TRUE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        nullptr,
-        &startupInfo,
-        &processInfo);
-    CloseHandle(captureFile);
-    if (!created) {
-        return false;
-    }
-
-    const bool gotCode = WaitForProcessExit(processInfo.hProcess, exitCode);
-    CloseHandle(processInfo.hThread);
-    CloseHandle(processInfo.hProcess);
-    return gotCode;
-}
-
-bool ProbeKeyframeTimes(
-    const std::filesystem::path& ffmpegPath,
-    const std::filesystem::path& videoPath,
-    std::vector<double>& keyframes,
-    std::string& error)
+bool ProbeKeyframeTimes(const std::filesystem::path &ffmpegPath, const std::filesystem::path &videoPath,
+                        std::vector<double> &keyframes, std::string &error, const std::function<bool()> &cancelled)
 {
     keyframes.clear();
     error.clear();
-    const auto capturePath = videoPath.parent_path() /
-        (videoPath.stem().string() + ".keyframes.tmp.txt");
-    std::error_code cleanupEc;
-    std::filesystem::remove(capturePath, cleanupEc);
-
-    const std::wstring commandLine = QuoteArg(ffmpegPath)
-        + L" -hide_banner -loglevel info -skip_frame nokey -i " + QuoteArg(videoPath)
-        + L" -an -vf showinfo -f null NUL";
-    DWORD exitCode = 1;
-    if (!RunProcessAndCapture(commandLine, capturePath, exitCode)) {
-        error = "Unable to launch FFmpeg keyframe probe.";
+    const auto result = RunProcess(ffmpegPath,
+                                   L" -nostdin -hide_banner -loglevel info -skip_frame nokey -i " +
+                                       QuoteArg(videoPath) + L" -an -vf showinfo -f null NUL",
+                                   cancelled, kFfmpegProcessTimeoutMs, 64 * 1024 * 1024);
+    if (!result.launched || result.cancelled || result.timedOut || result.exitCode != 0)
+    {
+        error = "FFmpeg keyframe probe failed or cancelled.";
         return false;
     }
-
-    std::ifstream stream(capturePath);
-    if (!stream.is_open()) {
-        error = "Unable to read FFmpeg keyframe probe output.";
-        return false;
-    }
+    std::istringstream stream(result.output);
     const std::regex ptsPattern(R"(pts_time:([0-9]+(?:\.[0-9]+)?))");
     std::string line;
-    while (std::getline(stream, line)) {
-        if (line.find("iskey:1") == std::string::npos) {
+    while (std::getline(stream, line))
+    {
+        if (line.find("iskey:1") == std::string::npos)
+        {
             continue;
         }
         std::smatch match;
-        if (std::regex_search(line, match, ptsPattern)) {
+        if (std::regex_search(line, match, ptsPattern))
+        {
             keyframes.push_back(std::stod(match[1].str()));
         }
     }
-    stream.close();
-    std::filesystem::remove(capturePath, cleanupEc);
-    if (keyframes.empty()) {
+    if (keyframes.empty())
+    {
         error = "FFmpeg did not report any keyframes.";
-        return false;
-    }
-    if (exitCode != 0) {
-        error = "FFmpeg keyframe probe failed with exit code " + FormatWinExitCode(exitCode) + ".";
         return false;
     }
     return true;
 }
-
 
 } // namespace
 
@@ -247,9 +147,21 @@ void ClipExportService::SetStatusCallback(StatusCallback callback)
     statusCallback_ = std::move(callback);
 }
 
+void ClipExportService::SetCompletionCallback(std::function<void()> callback)
+{
+    std::scoped_lock lock(statusCallbackMutex_);
+    completionCallback_ = std::move(callback);
+}
+
+void ClipExportService::SetMediaChangedCallback(std::function<void(const std::filesystem::path &)> callback)
+{
+    std::scoped_lock lock(statusCallbackMutex_);
+    mediaChangedCallback_ = std::move(callback);
+}
+
 void ClipExportService::SetJournalDirectory(std::filesystem::path journalDirectory)
 {
-    std::scoped_lock lock(pendingMutex_);
+    std::scoped_lock lock(clipJournalMutex_);
     journalDirectory_ = std::move(journalDirectory);
 }
 
@@ -259,66 +171,73 @@ void ClipExportService::SetClipDurationSeconds(int seconds)
     clipDurationSeconds_ = (std::clamp)(seconds, kMinClipDurationSeconds, kMaxClipDurationSeconds);
 }
 
-void ClipExportService::PushStatus(const std::string& status) const
+void ClipExportService::PushStatus(const std::string &status) const
 {
     StatusCallback callback;
     {
         std::scoped_lock lock(statusCallbackMutex_);
         callback = statusCallback_;
     }
-    if (callback) {
+    if (callback)
+    {
         callback(status);
     }
 }
 
-namespace {
+namespace
+{
 
-std::int64_t EpochMs(const std::chrono::system_clock::time_point& value)
+std::int64_t EpochMs(const std::chrono::system_clock::time_point &value)
 {
     return std::chrono::duration_cast<std::chrono::milliseconds>(value.time_since_epoch()).count();
 }
 
 } // namespace
 
-bool ClipExportService::RequestClip(
-    const std::filesystem::path& videoPath,
-    std::chrono::system_clock::time_point recordingStartedAt,
-    std::chrono::steady_clock::time_point recordingStartedAtSteady,
-    std::string& error)
+bool ClipExportService::RequestClip(const std::filesystem::path &videoPath,
+                                    std::chrono::system_clock::time_point recordingStartedAt,
+                                    std::chrono::steady_clock::time_point recordingStartedAtSteady, std::string &error)
 {
     std::scoped_lock lock(pendingMutex_);
     error.clear();
     ClipRequest request;
+    {
+        std::scoped_lock journalLock(clipJournalMutex_);
+        request.journalPath = ClipJournalPath();
+    }
     request.videoPath = videoPath;
     request.recordingStartedAt = recordingStartedAt;
     request.recordingStartedAtSteady = recordingStartedAtSteady;
-    request.requestedAt = std::chrono::system_clock::now();
     request.requestedAtSteady = std::chrono::steady_clock::now();
-    request.id = (static_cast<std::uint64_t>(EpochMs(request.requestedAt)) << 10)
-        ^ (nextClipRequestId_++ & 0x3FFu);
+    request.requestedAt = recordingStartedAt + std::chrono::duration_cast<std::chrono::system_clock::duration>(
+                                                   request.requestedAtSteady - recordingStartedAtSteady);
+    request.id = (static_cast<std::uint64_t>(EpochMs(request.requestedAt)) << 10) ^ (nextClipRequestId_++ & 0x3FFu);
     request.durationSeconds = clipDurationSeconds_;
     request.clipIndex = static_cast<int>(pendingClipRequests_.size()) + 1;
     request.outputPath = BuildClipPath(request.videoPath, request);
-    if (!AppendClipJournalRequest(request.videoPath, request, error)) {
+    if (!AppendClipJournalRequest(request.videoPath, request, error))
+    {
         PushStatus("Clip request journal write failed: " + error);
         return false;
     }
     pendingClipRequests_.push_back(request);
-    PushStatus(
-        "Clip requested (" + std::to_string(request.durationSeconds)
-        + "s); it will be exported when the recording finishes.");
+    {
+        std::scoped_lock queueLock(trimQueueMutex_);
+        activeRequests_.insert(request.id);
+    }
+    PushStatus("Clip requested (" + std::to_string(request.durationSeconds) +
+               "s); it will be exported when the recording finishes.");
     return true;
 }
 
-void ClipExportService::OnRecordingStopped(
-    const std::filesystem::path& videoPath,
-    std::chrono::system_clock::time_point recordingStartedAt,
-    std::chrono::steady_clock::time_point recordingStartedAtSteady,
-    std::optional<std::chrono::system_clock::time_point> logicalEndAt)
+void ClipExportService::OnRecordingStopped(const std::filesystem::path &videoPath,
+                                           std::chrono::system_clock::time_point recordingStartedAt,
+                                           std::chrono::steady_clock::time_point recordingStartedAtSteady,
+                                           std::optional<std::chrono::system_clock::time_point> logicalEndAt)
 {
-    if (logicalEndAt.has_value()
-        && recordingStartedAt + kMinCheapTrimSeconds < *logicalEndAt
-        && *logicalEndAt < std::chrono::system_clock::now()) {
+    if (logicalEndAt.has_value() && recordingStartedAt + kMinCheapTrimSeconds < *logicalEndAt &&
+        *logicalEndAt < std::chrono::system_clock::now())
+    {
         TrimJob job;
         job.videoPath = videoPath;
         job.recordingStartedAt = recordingStartedAt;
@@ -332,13 +251,15 @@ void ClipExportService::OnRecordingStopped(
         pending = std::move(pendingClipRequests_);
         pendingClipRequests_.clear();
     }
-    const auto now = std::chrono::system_clock::now();
-    for (const auto& request : pending) {
-        const auto requestedAt = (std::min)(request.requestedAt, now);
+    for (const auto &request : pending)
+    {
+        const auto requestedAt = recordingStartedAt + std::chrono::duration_cast<std::chrono::system_clock::duration>(
+                                                          request.requestedAtSteady - recordingStartedAtSteady);
         const auto requestedElapsed = request.requestedAtSteady - recordingStartedAtSteady;
-        const auto clipStartAt = requestedElapsed < std::chrono::seconds(request.durationSeconds)
-            ? recordingStartedAt
-            : (std::max)(recordingStartedAt, requestedAt - std::chrono::seconds(request.durationSeconds));
+        const auto clipStartAt =
+            requestedElapsed < std::chrono::seconds(request.durationSeconds)
+                ? recordingStartedAt
+                : (std::max)(recordingStartedAt, requestedAt - std::chrono::seconds(request.durationSeconds));
         TrimJob job;
         job.videoPath = videoPath;
         job.outputPath = request.outputPath;
@@ -346,6 +267,7 @@ void ClipExportService::OnRecordingStopped(
         job.clipStartAt = clipStartAt;
         job.trimEndAt = requestedAt;
         job.clipRequestId = request.id;
+        job.journalPath = request.journalPath;
         job.isClip = true;
         EnqueueTrimJob(job);
     }
@@ -356,23 +278,27 @@ void ClipExportService::Stop()
     {
         std::scoped_lock lock(trimQueueMutex_);
         trimWorkerStopRequested_ = true;
+        trimQueue_.clear();
+        activeRequests_.clear();
     }
     trimQueueCv_.notify_all();
-    if (trimWorker_.joinable()) {
+    if (trimWorker_.joinable())
+    {
         trimWorker_.join();
     }
 }
 
 void ClipExportService::EnsureTrimWorkerRunning()
 {
-    if (trimWorker_.joinable()) {
+    if (trimWorker_.joinable())
+    {
         return;
     }
     trimWorkerStopRequested_ = false;
     trimWorker_ = std::thread([this]() { TrimWorkerLoop(); });
 }
 
-void ClipExportService::EnqueueTrimJob(const TrimJob& job)
+void ClipExportService::EnqueueTrimJob(const TrimJob &job)
 {
     const auto trimDuration = std::chrono::duration_cast<std::chrono::seconds>(job.trimEndAt - job.recordingStartedAt);
     {
@@ -380,9 +306,8 @@ void ClipExportService::EnqueueTrimJob(const TrimJob& job)
         trimQueue_.push_back(job);
         EnsureTrimWorkerRunning();
     }
-    PushStatus("Trim queued for '" + job.videoPath.filename().string() +
-        "': logical end " + FormatWallClock(job.trimEndAt) +
-        ", keep duration " + FormatDurationClock(trimDuration) + ".");
+    PushStatus("Trim queued for '" + bean::util::ToUtf8(job.videoPath.filename()) + "': logical end " +
+               FormatWallClock(job.trimEndAt) + ", keep duration " + FormatDurationClock(trimDuration) + ".");
     trimQueueCv_.notify_one();
 }
 
@@ -391,56 +316,56 @@ std::filesystem::path ClipExportService::ClipJournalPath() const
     return journalDirectory_ / "bean-clip-journal.log";
 }
 
-bool ClipExportService::AppendClipJournalRequest(
-    const std::filesystem::path& videoPath,
-    const ClipRequest& request,
-    std::string& error) const
+bool ClipExportService::AppendClipJournalRequest(const std::filesystem::path &videoPath, const ClipRequest &request,
+                                                 std::string &error) const
 {
     std::scoped_lock journalLock(clipJournalMutex_);
     error.clear();
     std::error_code ec;
     std::filesystem::create_directories(videoPath.parent_path() / "Clips", ec);
-    if (ec) {
+    if (ec)
+    {
         error = "Unable to create Clips folder: " + ec.message();
         return false;
     }
     ec.clear();
-    std::filesystem::create_directories(ClipJournalPath().parent_path(), ec);
-    if (ec) {
+    std::filesystem::create_directories(request.journalPath.parent_path(), ec);
+    if (ec)
+    {
         error = "Unable to create clip journal folder: " + ec.message();
         return false;
     }
-    std::ofstream stream(ClipJournalPath(), std::ios::app);
-    if (!stream.is_open()) {
+    std::ofstream stream(request.journalPath, std::ios::app);
+    if (!stream.is_open())
+    {
         error = "Unable to open clip journal.";
         return false;
     }
-    stream << "REQ " << request.id
-           << ' ' << ToEpochMilliseconds(request.recordingStartedAt)
-           << ' ' << ToEpochMilliseconds(request.requestedAt)
-           << ' ' << request.durationSeconds
-           << ' ' << request.clipIndex
-           << ' ' << std::quoted(videoPath.string())
-           << ' ' << std::quoted(request.outputPath.string()) << '\n';
+    stream << "REQ " << request.id << ' ' << ToEpochMilliseconds(request.recordingStartedAt) << ' '
+           << ToEpochMilliseconds(request.requestedAt) << ' ' << request.durationSeconds << ' ' << request.clipIndex
+           << ' ' << std::quoted(bean::util::ToUtf8(videoPath)) << ' '
+           << std::quoted(bean::util::ToUtf8(request.outputPath)) << '\n';
     stream.flush();
-    if (!stream.good()) {
+    if (!stream.good())
+    {
         error = "Failed while writing clip journal.";
         return false;
     }
     return true;
 }
 
-bool ClipExportService::AppendClipJournalFailure(
-    std::uint64_t requestId,
-    const std::string& error) const
+bool ClipExportService::AppendClipJournalFailure(const std::filesystem::path &journalPath, std::uint64_t requestId,
+                                                 const std::string &error) const
 {
     std::scoped_lock journalLock(clipJournalMutex_);
-    std::ofstream stream(ClipJournalPath(), std::ios::app);
-    if (!stream.is_open()) {
+    std::ofstream stream(journalPath, std::ios::app);
+    if (!stream.is_open())
+    {
         return false;
     }
     stream << "FAIL " << requestId;
-    if (!error.empty()) {
+    if (!error.empty())
+    {
         stream << ' ' << std::quoted(error);
     }
     stream << '\n';
@@ -448,79 +373,71 @@ bool ClipExportService::AppendClipJournalFailure(
     return stream.good();
 }
 
-bool ClipExportService::RemoveClipJournalRequest(std::uint64_t requestId) const
+bool ClipExportService::RemoveClipJournalRequest(const std::filesystem::path &journalPath,
+                                                 std::uint64_t requestId) const
 {
     std::scoped_lock journalLock(clipJournalMutex_);
-    const auto journalPath = ClipJournalPath();
     std::ifstream input(journalPath);
-    if (!input.is_open()) {
+    if (!input.is_open())
+    {
         return true;
     }
 
-    const auto temporaryPath = journalPath.parent_path() / (journalPath.filename().string() + ".tmp");
+    const auto temporaryPath = journalPath.parent_path() / (journalPath.filename().wstring() + L".tmp");
     std::ofstream output(temporaryPath, std::ios::trunc);
-    if (!output.is_open()) {
+    if (!output.is_open())
+    {
         return false;
     }
 
     std::string line;
-    while (std::getline(input, line)) {
+    while (std::getline(input, line))
+    {
         std::istringstream lineStream(line);
         std::string type;
         std::uint64_t lineRequestId = 0;
         lineStream >> type >> lineRequestId;
-        if ((type == "REQ" || type == "FAIL" || type == "DONE") && lineRequestId == requestId) {
+        if ((type == "REQ" || type == "FAIL" || type == "DONE") && lineRequestId == requestId)
+        {
             continue;
         }
         output << line << '\n';
     }
     output.flush();
-    if (!output.good()) {
+    if (!output.good())
+    {
         std::filesystem::remove(temporaryPath);
         return false;
     }
     output.close();
     input.close();
 
-    std::error_code ec;
-    const auto backupPath = journalPath.parent_path() / (journalPath.filename().string() + ".bak");
-    std::filesystem::remove(backupPath, ec);
-    ec.clear();
-    std::filesystem::rename(journalPath, backupPath, ec);
-    if (ec) {
-        std::filesystem::remove(temporaryPath);
+    if (!MoveFileExW(temporaryPath.c_str(), journalPath.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    {
+        std::error_code cleanupError;
+        std::filesystem::remove(temporaryPath, cleanupError);
         return false;
     }
-    ec.clear();
-    std::filesystem::rename(temporaryPath, journalPath, ec);
-    if (ec) {
-        std::error_code restoreEc;
-        std::filesystem::rename(backupPath, journalPath, restoreEc);
-        std::filesystem::remove(temporaryPath);
-        return false;
-    }
-    std::filesystem::remove(backupPath, ec);
     return true;
 }
 
-std::filesystem::path ClipExportService::BuildClipPath(
-    const std::filesystem::path& videoPath,
-    const ClipRequest& request) const
+std::filesystem::path ClipExportService::BuildClipPath(const std::filesystem::path &videoPath,
+                                                       const ClipRequest &request) const
 {
-    std::ostringstream name;
-    name << videoPath.stem().string()
-         << "-clip";
-    if (request.clipIndex > 1) {
-        name << "-" << request.clipIndex;
-    }
-    name << videoPath.extension().string();
-    return videoPath.parent_path() / "Clips" / name.str();
+    std::wstring name = videoPath.stem().wstring() + L"-clip";
+    if (request.clipIndex > 1)
+        name += L"-" + std::to_wstring(request.clipIndex);
+    name += videoPath.extension().wstring();
+    return videoPath.parent_path() / "Clips" / name;
 }
 
 void ClipExportService::RecoverPendingWork()
 {
-    std::ifstream stream(ClipJournalPath());
-    if (!stream.is_open()) {
+    std::unique_lock journalLock(clipJournalMutex_);
+    const auto journalPath = ClipJournalPath();
+    std::ifstream stream(journalPath);
+    if (!stream.is_open())
+    {
         return;
     }
 
@@ -528,85 +445,129 @@ void ClipExportService::RecoverPendingWork()
     std::unordered_map<std::uint64_t, int> failureCounts;
     std::vector<ClipRequest> requests;
     std::string line;
-    while (std::getline(stream, line)) {
+    while (std::getline(stream, line))
+    {
         std::istringstream input(line);
         std::string type;
         input >> type;
-        if (type == "DONE") {
+        if (type == "DONE")
+        {
             std::uint64_t id = 0;
-            if (input >> id) {
+            if (input >> id)
+            {
                 completed.insert(id);
             }
             continue;
         }
-        if (type == "FAIL") {
+        if (type == "FAIL")
+        {
             std::uint64_t id = 0;
-            if (input >> id) {
+            if (input >> id)
+            {
                 ++failureCounts[id];
             }
             continue;
         }
-        if (type != "REQ") {
+        if (type != "REQ")
+        {
             continue;
         }
         ClipRequest request;
+        request.journalPath = journalPath;
         std::int64_t recordingStartMs = 0;
         std::int64_t requestedMs = 0;
         std::string pathText;
-        if (!(input >> request.id >> recordingStartMs >> requestedMs >> request.durationSeconds)) {
+        if (!(input >> request.id >> recordingStartMs >> requestedMs >> request.durationSeconds))
+        {
             continue;
         }
         input >> std::ws;
-        if (input.peek() == '"') {
+        if (input.peek() == '"')
+        {
             // Compatibility with journals written before clip numbering was added.
-            if (!(input >> std::quoted(pathText))) {
+            if (!(input >> std::quoted(pathText)))
+            {
                 continue;
             }
-        } else if (!(input >> request.clipIndex >> std::quoted(pathText))) {
+        }
+        else if (!(input >> request.clipIndex >> std::quoted(pathText)))
+        {
             continue;
         }
         request.recordingStartedAt = FromEpochMilliseconds(recordingStartMs);
         request.requestedAt = FromEpochMilliseconds(requestedMs);
-        request.videoPath = pathText;
-        request.durationSeconds = (std::clamp)(request.durationSeconds, kMinClipDurationSeconds, kMaxClipDurationSeconds);
+        request.videoPath = bean::util::PathFromUtf8(pathText);
+        request.durationSeconds =
+            (std::clamp)(request.durationSeconds, kMinClipDurationSeconds, kMaxClipDurationSeconds);
         std::string outputText;
-        if (input >> std::quoted(outputText)) {
-            request.outputPath = outputText;
+        if (input >> std::quoted(outputText))
+        {
+            request.outputPath = bean::util::PathFromUtf8(outputText);
         }
         requests.push_back(std::move(request));
     }
 
-    for (const auto& request : requests) {
-        if (completed.contains(request.id)) {
-            RemoveClipJournalRequest(request.id);
+    stream.close();
+    journalLock.unlock();
+    for (const auto &request : requests)
+    {
+        {
+            std::scoped_lock queueLock(trimQueueMutex_);
+            if (!activeRequests_.insert(request.id).second)
+                continue;
+        }
+        if (completed.contains(request.id))
+        {
+            if (!RemoveClipJournalRequest(request.journalPath, request.id))
+                PushStatus("Unable to clean recovered clip request.");
+            {
+                std::scoped_lock queueLock(trimQueueMutex_);
+                activeRequests_.erase(request.id);
+            }
             continue;
         }
         const int failureCount = failureCounts[request.id];
-        if (failureCount >= 3) {
-            RemoveClipJournalRequest(request.id);
+        if (failureCount >= 3)
+        {
+            if (!RemoveClipJournalRequest(request.journalPath, request.id))
+                PushStatus("Unable to clean recovered clip request.");
+            {
+                std::scoped_lock queueLock(trimQueueMutex_);
+                activeRequests_.erase(request.id);
+            }
             PushStatus("Giving up on clip request " + std::to_string(request.id) + " after three failed attempts.");
             continue;
         }
         std::error_code ec;
-        if (!std::filesystem::exists(request.videoPath, ec) || ec) {
+        if (!std::filesystem::exists(request.videoPath, ec) || ec)
+        {
+            {
+                std::scoped_lock queueLock(trimQueueMutex_);
+                activeRequests_.erase(request.id);
+            }
             continue;
         }
-        const auto outputPath = request.outputPath.empty()
-            ? BuildClipPath(request.videoPath, request)
-            : request.outputPath;
-        if (std::filesystem::exists(outputPath, ec) && !ec) {
-            RemoveClipJournalRequest(request.id);
+        const auto outputPath =
+            request.outputPath.empty() ? BuildClipPath(request.videoPath, request) : request.outputPath;
+        if (std::filesystem::exists(outputPath, ec) && !ec)
+        {
+            if (!RemoveClipJournalRequest(request.journalPath, request.id))
+                PushStatus("Unable to clean recovered clip request.");
+            {
+                std::scoped_lock queueLock(trimQueueMutex_);
+                activeRequests_.erase(request.id);
+            }
             continue;
         }
         TrimJob job;
         job.videoPath = request.videoPath;
         job.outputPath = outputPath;
         job.recordingStartedAt = request.recordingStartedAt;
-        job.clipStartAt = (std::max)(
-            request.recordingStartedAt,
-            request.requestedAt - std::chrono::seconds(request.durationSeconds));
+        job.clipStartAt =
+            (std::max)(request.recordingStartedAt, request.requestedAt - std::chrono::seconds(request.durationSeconds));
         job.trimEndAt = request.requestedAt;
         job.clipRequestId = request.id;
+        job.journalPath = request.journalPath;
         job.journalFailureCount = failureCount;
         job.isClip = true;
         EnqueueTrimJob(job);
@@ -616,12 +577,14 @@ void ClipExportService::RecoverPendingWork()
 
 void ClipExportService::TrimWorkerLoop()
 {
-    for (;;) {
+    for (;;)
+    {
         TrimJob job;
         {
             std::unique_lock lock(trimQueueMutex_);
             trimQueueCv_.wait(lock, [this]() { return trimWorkerStopRequested_ || !trimQueue_.empty(); });
-            if (trimWorkerStopRequested_ && trimQueue_.empty()) {
+            if (trimWorkerStopRequested_)
+            {
                 return;
             }
             job = trimQueue_.front();
@@ -629,183 +592,228 @@ void ClipExportService::TrimWorkerLoop()
         }
         const auto trimStart = job.isClip ? job.clipStartAt : job.recordingStartedAt;
         const auto trimDuration = std::chrono::duration_cast<std::chrono::seconds>(job.trimEndAt - trimStart);
-        PushStatus((job.isClip ? "Clip export started for '" : "Trim started for '") + job.videoPath.filename().string() +
-            "' -> logical end " + FormatWallClock(job.trimEndAt) +
-            " (keep " + FormatDurationClock(trimDuration) + ").");
+        PushStatus((job.isClip ? "Clip export started for '" : "Trim started for '") +
+                   bean::util::ToUtf8(job.videoPath.filename()) + "' -> logical end " + FormatWallClock(job.trimEndAt) +
+                   " (keep " + FormatDurationClock(trimDuration) + ").");
         std::string trimError;
         bool trimSucceeded = false;
-        for (int attempt = 0; attempt < (job.isClip ? 10 : 1); ++attempt) {
-            if (RunCheapTrim(job, trimError)) {
+        for (int attempt = 0; attempt < (job.isClip ? 10 : 1) && !trimWorkerStopRequested_; ++attempt)
+        {
+            if (RunCheapTrim(job, trimError))
+            {
                 trimSucceeded = true;
                 break;
             }
-            if (job.isClip && attempt < 9) {
+            if (job.isClip && attempt < 9)
+            {
                 Sleep(500);
             }
         }
-        if (trimSucceeded) {
-            PushStatus((job.isClip ? "Clip export finished for '" : "Trim finished for '") + job.videoPath.filename().string() +
-                "' (kept " + FormatDurationClock(trimDuration) + ").");
-            if (job.isClip) {
-                if (!RemoveClipJournalRequest(job.clipRequestId)) {
-                    PushStatus("Warning: could not remove completed clip request "
-                        + std::to_string(job.clipRequestId) + " from the journal.");
+        {
+            std::scoped_lock queueLock(trimQueueMutex_);
+            activeRequests_.erase(job.clipRequestId);
+        }
+        if (trimWorkerStopRequested_)
+            continue;
+        if (trimSucceeded)
+        {
+            if (!job.isClip)
+            {
+                std::function<void(const std::filesystem::path &)> changed;
+                {
+                    std::scoped_lock lock(statusCallbackMutex_);
+                    changed = mediaChangedCallback_;
                 }
-                PushStatus("Clip created: '" + job.outputPath.filename().string() + "'.");
+                if (changed)
+                    changed(job.videoPath);
             }
-        } else {
-            PushStatus("Trim failed for '" + job.videoPath.filename().string() + "': " + trimError);
-            if (job.isClip) {
-                if (job.journalFailureCount >= 2) {
-                    if (RemoveClipJournalRequest(job.clipRequestId)) {
-                        PushStatus("Giving up on clip request " + std::to_string(job.clipRequestId)
-                            + " after three failed attempts.");
-                    } else {
-                        PushStatus("Warning: could not remove abandoned clip request "
-                            + std::to_string(job.clipRequestId) + " from the journal.");
+            PushStatus((job.isClip ? "Clip export finished for '" : "Trim finished for '") +
+                       bean::util::ToUtf8(job.videoPath.filename()) + "' (kept " + FormatDurationClock(trimDuration) +
+                       ").");
+            if (job.isClip)
+            {
+                if (!RemoveClipJournalRequest(job.journalPath, job.clipRequestId))
+                {
+                    PushStatus("Warning: could not remove completed clip request " + std::to_string(job.clipRequestId) +
+                               " from the journal.");
+                }
+                std::function<void()> completed;
+                {
+                    std::scoped_lock lock(statusCallbackMutex_);
+                    completed = completionCallback_;
+                }
+                if (completed)
+                    completed();
+                PushStatus("Clip created: '" + bean::util::ToUtf8(job.outputPath.filename()) + "'.");
+            }
+        }
+        else
+        {
+            PushStatus("Trim failed for '" + bean::util::ToUtf8(job.videoPath.filename()) + "': " + trimError);
+            if (job.isClip)
+            {
+                if (job.journalFailureCount >= 2)
+                {
+                    if (RemoveClipJournalRequest(job.journalPath, job.clipRequestId))
+                    {
+                        PushStatus("Giving up on clip request " + std::to_string(job.clipRequestId) +
+                                   " after three failed attempts.");
                     }
-                } else if (!AppendClipJournalFailure(job.clipRequestId, trimError)) {
-                    PushStatus("Warning: could not record clip failure for request "
-                        + std::to_string(job.clipRequestId) + ".");
-                } else {
-                    PushStatus("Clip export failed for request " + std::to_string(job.clipRequestId)
-                        + "; it will be retried on the next launch.");
+                    else
+                    {
+                        PushStatus("Warning: could not remove abandoned clip request " +
+                                   std::to_string(job.clipRequestId) + " from the journal.");
+                    }
+                }
+                else if (!AppendClipJournalFailure(job.journalPath, job.clipRequestId, trimError))
+                {
+                    PushStatus("Warning: could not record clip failure for request " +
+                               std::to_string(job.clipRequestId) + ".");
+                }
+                else
+                {
+                    PushStatus("Clip export failed for request " + std::to_string(job.clipRequestId) +
+                               "; it will be retried on the next launch.");
                 }
             }
         }
     }
 }
 
-bool ClipExportService::RunCheapTrim(const TrimJob& job, std::string& error) const
+bool ClipExportService::RunCheapTrim(const TrimJob &job, std::string &error) const
 {
     error.clear();
     std::error_code ec;
-    if (!std::filesystem::exists(job.videoPath, ec) || ec) {
+    if (!std::filesystem::exists(job.videoPath, ec) || ec)
+    {
         error = "Source video missing.";
         return false;
     }
 
     const auto trimStart = job.isClip ? job.clipStartAt : job.recordingStartedAt;
     const auto durationSeconds = std::chrono::duration_cast<std::chrono::seconds>(job.trimEndAt - trimStart);
-    if (durationSeconds < (job.isClip ? std::chrono::seconds(kMinClipDurationSeconds) : kMinCheapTrimSeconds)) {
+    if (durationSeconds < (job.isClip ? std::chrono::seconds(kMinClipDurationSeconds) : kMinCheapTrimSeconds))
+    {
         error = "Trim duration too short.";
         return false;
     }
 
     const auto ffmpegCandidates = ResolveFfmpegExecutableCandidates();
-    if (ffmpegCandidates.empty()) {
+    if (ffmpegCandidates.empty())
+    {
         error = "Bundled ffmpeg.exe is missing beside the Bean executable.";
         return false;
     }
     std::vector<std::string> candidateErrors;
     candidateErrors.reserve(ffmpegCandidates.size());
-    for (const auto& ffmpegPath : ffmpegCandidates) {
+    for (const auto &ffmpegPath : ffmpegCandidates)
+    {
         const auto outputPath = job.isClip ? job.outputPath : job.videoPath;
-        const auto tempPath = outputPath.parent_path() /
-            (outputPath.stem().string() + (job.isClip ? ".cliptmp" : ".trimtmp") + outputPath.extension().string());
+        const auto tempPath =
+            outputPath.parent_path() /
+            (outputPath.stem().wstring() + (job.isClip ? L".cliptmp" : L".trimtmp") + outputPath.extension().wstring());
         const auto backupPath = job.videoPath.parent_path() /
-            (job.videoPath.stem().string() + ".pretrim" + job.videoPath.extension().string());
+                                (job.videoPath.stem().wstring() + L".pretrim" + job.videoPath.extension().wstring());
 
         std::error_code cleanupEc;
         std::filesystem::remove(tempPath, cleanupEc);
-        cleanupEc.clear();
-        std::filesystem::remove(backupPath, cleanupEc);
 
-        double exportStartOffsetSeconds = static_cast<double>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                trimStart - job.recordingStartedAt).count()) / 1000.0;
+        double exportStartOffsetSeconds =
+            static_cast<double>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(trimStart - job.recordingStartedAt).count()) /
+            1000.0;
         double exportDurationSeconds = static_cast<double>(durationSeconds.count());
-        if (job.isClip) {
+        if (job.isClip)
+        {
             std::vector<double> keyframes;
             std::string probeError;
-            if (ProbeKeyframeTimes(ffmpegPath, job.videoPath, keyframes, probeError)) {
-                const double requestedEndOffsetSeconds = static_cast<double>(
-                    std::chrono::duration_cast<std::chrono::milliseconds>(
-                        job.trimEndAt - job.recordingStartedAt).count()) / 1000.0;
-                const auto endAtOrAfter = std::lower_bound(
-                    keyframes.begin(), keyframes.end(), requestedEndOffsetSeconds);
-                const double selectedEndOffsetSeconds = endAtOrAfter != keyframes.end()
-                    ? *endAtOrAfter
-                    : keyframes.back();
-                const double targetStartOffsetSeconds =
-                    selectedEndOffsetSeconds - exportDurationSeconds;
-                const auto startAfterTarget = std::upper_bound(
-                    keyframes.begin(), keyframes.end(), targetStartOffsetSeconds);
-                const double selectedStartOffsetSeconds = startAfterTarget == keyframes.begin()
-                    ? keyframes.front()
-                    : *std::prev(startAfterTarget);
-                if (selectedStartOffsetSeconds < selectedEndOffsetSeconds) {
+            if (ProbeKeyframeTimes(ffmpegPath, job.videoPath, keyframes, probeError,
+                                   [this]() { return trimWorkerStopRequested_.load(); }))
+            {
+                const double requestedEndOffsetSeconds =
+                    static_cast<double>(
+                        std::chrono::duration_cast<std::chrono::milliseconds>(job.trimEndAt - job.recordingStartedAt)
+                            .count()) /
+                    1000.0;
+                const auto endAtOrAfter =
+                    std::lower_bound(keyframes.begin(), keyframes.end(), requestedEndOffsetSeconds);
+                const double selectedEndOffsetSeconds =
+                    endAtOrAfter != keyframes.end() ? *endAtOrAfter : keyframes.back();
+                const double targetStartOffsetSeconds = selectedEndOffsetSeconds - exportDurationSeconds;
+                const auto startAfterTarget =
+                    std::upper_bound(keyframes.begin(), keyframes.end(), targetStartOffsetSeconds);
+                const double selectedStartOffsetSeconds =
+                    startAfterTarget == keyframes.begin() ? keyframes.front() : *std::prev(startAfterTarget);
+                if (selectedStartOffsetSeconds < selectedEndOffsetSeconds)
+                {
                     exportStartOffsetSeconds = selectedStartOffsetSeconds;
                     exportDurationSeconds = selectedEndOffsetSeconds - selectedStartOffsetSeconds;
                 }
             }
         }
 
-        std::wstring commandLine = QuoteArg(ffmpegPath);
-        if (job.isClip) {
+        std::wstring commandLine = L" -nostdin";
+        if (job.isClip)
+        {
             commandLine += L" -ss " + std::to_wstring(exportStartOffsetSeconds);
         }
-        commandLine += L" -y -v error -i " + QuoteArg(job.videoPath)
-            + L" -t " + std::to_wstring(exportDurationSeconds)
-            + L" -map 0 -c copy " + QuoteArg(tempPath);
+        commandLine += L" -y -v error -i " + QuoteArg(job.videoPath) + L" -t " +
+                       std::to_wstring(exportDurationSeconds) + L" -map 0 -c copy " + QuoteArg(tempPath);
 
-        DWORD exitCode = 1;
-        if (!RunProcessAndWait(commandLine, exitCode)) {
-            candidateErrors.push_back(ffmpegPath.string() + ": failed to launch process");
+        const auto process = RunProcess(ffmpegPath, commandLine, [this]() { return trimWorkerStopRequested_.load(); });
+        const auto exitCode = process.exitCode;
+        if (!process.launched || process.cancelled || process.timedOut)
+        {
+            candidateErrors.push_back(bean::util::ToUtf8(ffmpegPath) + ": failed to launch process");
             continue;
         }
-        if (exitCode != 0) {
-            std::string candidateError = ffmpegPath.string() + ": exited with " + FormatWinExitCode(exitCode);
-            if (exitCode == 3221225781u) { // STATUS_DLL_NOT_FOUND
+        if (exitCode != 0)
+        {
+            std::string candidateError =
+                bean::util::ToUtf8(ffmpegPath) + ": exited with " + FormatWinExitCode(exitCode);
+            if (exitCode == 3221225781u)
+            { // STATUS_DLL_NOT_FOUND
                 candidateError += " (missing runtime DLL dependency)";
             }
             candidateErrors.push_back(std::move(candidateError));
             continue;
         }
-        if (!std::filesystem::exists(tempPath, ec) || ec) {
-            candidateErrors.push_back(ffmpegPath.string() + ": did not produce output file");
+        if (!std::filesystem::exists(tempPath, ec) || ec)
+        {
+            candidateErrors.push_back(bean::util::ToUtf8(ffmpegPath) + ": did not produce output file");
             continue;
         }
 
-        if (job.isClip) {
-            std::filesystem::remove(outputPath, cleanupEc);
+        if (job.isClip)
+        {
             std::error_code renameEc;
             std::filesystem::rename(tempPath, outputPath, renameEc);
-            if (renameEc) {
-                candidateErrors.push_back(ffmpegPath.string() + ": unable to create clip output");
+            if (renameEc)
+            {
+                candidateErrors.push_back(bean::util::ToUtf8(ffmpegPath) + ": unable to create clip output");
                 continue;
             }
             return true;
         }
 
-        std::error_code renameEc;
-        std::filesystem::rename(job.videoPath, backupPath, renameEc);
-        if (renameEc) {
-            std::filesystem::remove(tempPath, cleanupEc);
-            candidateErrors.push_back(ffmpegPath.string() + ": unable to stage original video for replacement");
+        if (!ReplaceFileW(job.videoPath.c_str(), tempPath.c_str(), backupPath.c_str(), 0, nullptr, nullptr))
+        {
+            candidateErrors.push_back(bean::util::ToUtf8(ffmpegPath) + ": unable to atomically replace original video");
             continue;
         }
-
-        renameEc.clear();
-        std::filesystem::rename(tempPath, job.videoPath, renameEc);
-        if (renameEc) {
-            std::error_code restoreEc;
-            std::filesystem::rename(backupPath, job.videoPath, restoreEc);
-            std::filesystem::remove(tempPath, cleanupEc);
-            candidateErrors.push_back(ffmpegPath.string() + ": unable to replace original video with trimmed output");
-            continue;
-        }
-
         std::filesystem::remove(backupPath, cleanupEc);
         return true;
     }
 
     std::ostringstream os;
     os << "All ffmpeg candidates failed";
-    if (!candidateErrors.empty()) {
+    if (!candidateErrors.empty())
+    {
         os << ": ";
-        for (size_t i = 0; i < candidateErrors.size(); ++i) {
-            if (i > 0) {
+        for (size_t i = 0; i < candidateErrors.size(); ++i)
+        {
+            if (i > 0)
+            {
                 os << " | ";
             }
             os << candidateErrors[i];
@@ -814,6 +822,5 @@ bool ClipExportService::RunCheapTrim(const TrimJob& job, std::string& error) con
     error = os.str();
     return false;
 }
-
 
 } // namespace bean::core

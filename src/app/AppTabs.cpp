@@ -8,8 +8,8 @@
 
 void ApplyActiveTab(AppContext* ctx, AppContext::MainTab tab, RefreshLiveStatusCallback refreshLiveStatus)
 {
-    if (!ctx || !ctx->statusTabButton || !ctx->configurationTabButton || !ctx->chatPrivacyTabButton || !ctx->recordingsTabButton || !ctx->youtubeTabButton || !ctx->clipsTabButton || !ctx->keybindsTabButton || !ctx->aboutTabButton
-        || !ctx->statusPanel || !ctx->recorderPanel || !ctx->chatPrivacyPanel || !ctx->recordingsPanel || !ctx->youtubePanel || !ctx->clipsPanel || !ctx->keybindsPanel || !ctx->aboutPanel) {
+    if (!ctx || !ctx->statusTabButton || !ctx->configurationTabButton || !ctx->chatPrivacy.privacyTabButton || !ctx->recordings.tabButton || !ctx->youtube.tabButton || !ctx->clips.tabButton || !ctx->keybinds.keybindsTabButton || !ctx->aboutTabButton
+        || !ctx->statusPanel || !ctx->recorderPanel || !ctx->chatPrivacy.privacyPanel || !ctx->recordings.panel || !ctx->youtube.panel || !ctx->clips.panel || !ctx->keybinds.keybindsPanel || !ctx->aboutPanel) {
         return;
     }
 
@@ -30,22 +30,22 @@ void ApplyActiveTab(AppContext* ctx, AppContext::MainTab tab, RefreshLiveStatusC
 
     ShowWindow(ctx->statusPanel, showStatus ? SW_SHOW : SW_HIDE);
     ShowWindow(ctx->recorderPanel, showConfiguration ? SW_SHOW : SW_HIDE);
-    ShowWindow(ctx->chatPrivacyPanel, showChatPrivacy ? SW_SHOW : SW_HIDE);
-    ShowWindow(ctx->recordingsPanel, showRecordings ? SW_SHOW : SW_HIDE);
-    ShowWindow(ctx->youtubePanel, showYouTube ? SW_SHOW : SW_HIDE);
-    ShowWindow(ctx->clipsPanel, showClips ? SW_SHOW : SW_HIDE);
-    ShowWindow(ctx->keybindsPanel, showKeybinds ? SW_SHOW : SW_HIDE);
+    ShowWindow(ctx->chatPrivacy.privacyPanel, showChatPrivacy ? SW_SHOW : SW_HIDE);
+    ShowWindow(ctx->recordings.panel, showRecordings ? SW_SHOW : SW_HIDE);
+    ShowWindow(ctx->youtube.panel, showYouTube ? SW_SHOW : SW_HIDE);
+    ShowWindow(ctx->clips.panel, showClips ? SW_SHOW : SW_HIDE);
+    ShowWindow(ctx->keybinds.keybindsPanel, showKeybinds ? SW_SHOW : SW_HIDE);
     ShowWindow(ctx->aboutPanel, showAbout ? SW_SHOW : SW_HIDE);
-    if (!showConfiguration && ctx->configurationTooltip && IsWindow(ctx->configurationTooltip)) {
-        ShowWindow(ctx->configurationTooltip, SW_HIDE);
+    if (!showConfiguration && ctx->configuration.configurationTooltip && IsWindow(ctx->configuration.configurationTooltip)) {
+        ShowWindow(ctx->configuration.configurationTooltip, SW_HIDE);
     }
     EnableWindow(ctx->statusTabButton, !showStatus);
     EnableWindow(ctx->configurationTabButton, !showConfiguration);
-    EnableWindow(ctx->chatPrivacyTabButton, !showChatPrivacy);
-    EnableWindow(ctx->recordingsTabButton, !showRecordings);
-    EnableWindow(ctx->youtubeTabButton, !showYouTube);
-    EnableWindow(ctx->clipsTabButton, !showClips);
-    EnableWindow(ctx->keybindsTabButton, !showKeybinds);
+    EnableWindow(ctx->chatPrivacy.privacyTabButton, !showChatPrivacy);
+    EnableWindow(ctx->recordings.tabButton, !showRecordings);
+    EnableWindow(ctx->youtube.tabButton, !showYouTube);
+    EnableWindow(ctx->clips.tabButton, !showClips);
+    EnableWindow(ctx->keybinds.keybindsTabButton, !showKeybinds);
     EnableWindow(ctx->aboutTabButton, !showAbout);
 
     if (showRecordings) {
@@ -62,8 +62,8 @@ void ApplyActiveTab(AppContext* ctx, AppContext::MainTab tab, RefreshLiveStatusC
         RefreshChatBlockerImageCombo(ctx, {});
         SyncChatBlockerSelectionToImageMetadata(ctx, false);
         RefreshChatBlockerImageControls(ctx);
-        if (ctx->chatPreview) {
-            InvalidateRect(ctx->chatPreview, nullptr, FALSE);
+        if (ctx->chatPrivacy.preview) {
+            InvalidateRect(ctx->chatPrivacy.preview, nullptr, FALSE);
         }
     }
     if (tab == AppContext::MainTab::Status || tab == AppContext::MainTab::Clips) {

@@ -18,6 +18,16 @@ namespace {
 using bean::util::ToUtf8;
 using bean::util::ToWide;
 
+bool IsTemporaryMedia(const std::filesystem::path& path)
+{
+    const auto stem = path.stem().wstring();
+    for (const auto suffix : {L".exporting",L".cliptmp",L".trimtmp",L".pretrim"}) {
+        const auto size = std::wcslen(suffix);
+        if (stem.size() >= size && _wcsicmp(stem.c_str() + stem.size() - size,suffix) == 0) return true;
+    }
+    return false;
+}
+
 std::wstring GetControlText(HWND control)
 {
     if (!control) {
@@ -49,7 +59,7 @@ std::vector<std::filesystem::path> EnumerateRecordingMediaFiles(const std::files
         if (ec) {
             break;
         }
-        if (!entry.is_regular_file()) {
+        if (!entry.is_regular_file() || IsTemporaryMedia(entry.path())) {
             continue;
         }
         const auto ext = entry.path().extension().wstring();
@@ -77,9 +87,9 @@ std::filesystem::path ResolveRecordingsFolderPath(const AppContext* ctx)
     if (!ctx) {
         return {};
     }
-    std::wstring folder = GetControlText(ctx->outputEdit);
+    std::wstring folder = GetControlText(ctx->configuration.outputEdit);
     if (folder.empty()) {
-        folder = ToWide(ctx->settings.outputDirectory.string());
+        folder = ToWide(bean::util::ToUtf8(ctx->services.settings.outputDirectory));
     }
     if (folder.empty()) {
         return {};
@@ -125,12 +135,12 @@ std::vector<std::filesystem::path> CollectKnownRecordingFolders(const AppContext
 {
     std::vector<std::filesystem::path> folders;
     AddKnownRecordingFolder(folders, ResolveRecordingsFolderPath(ctx));
-    if (!ctx || !ctx->runRepository) {
+    if (!ctx || !ctx->services.runRepository) {
         return folders;
     }
 
     std::string dbError;
-    for (const auto& run : ctx->runRepository->ListRuns(dbError)) {
+    for (const auto& run : ctx->services.runRepository->ListRuns(dbError)) {
         AddKnownRecordingFolder(folders, run.videoPath.parent_path());
         for (const auto& alias : run.pathAliases) {
             AddKnownRecordingFolder(folders, alias.parent_path());
@@ -187,7 +197,7 @@ std::vector<YouTubeMediaFile> EnumerateYouTubeMediaFiles(const std::filesystem::
             if (ec) {
                 break;
             }
-            if (!entry.is_regular_file()) {
+            if (!entry.is_regular_file() || IsTemporaryMedia(entry.path())) {
                 continue;
             }
             const auto ext = entry.path().extension().wstring();

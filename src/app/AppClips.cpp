@@ -1,3 +1,5 @@
+#include "app/AppLibraryController.h"
+#include "core/ProcessRunner.h"
 #include "app/AppClips.h"
 
 #include "app/AppDraw.h"
@@ -50,40 +52,40 @@ void ApplyClipVolumePercent(AppContext* ctx, int percent)
     if (!ctx) {
         return;
     }
-    ctx->clipsVolumePercent = (std::clamp)(percent, 0, 100);
-    if (ctx->clipsPreviewEngine) {
-        ctx->clipsPreviewEngine->SetVolumePercent(ctx->clipsVolumePercent);
+    ctx->clips.volumePercent = (std::clamp)(percent, 0, 100);
+    if (ctx->clips.previewEngine) {
+        ctx->clips.previewEngine->SetVolumePercent(ctx->clips.volumePercent);
     }
 }
 
 void SeekClipTimelineToSliderPosition(AppContext* ctx)
 {
-    if (!ctx || !ctx->clipsLoaded || !ctx->clipsPreviewEngine) {
+    if (!ctx || !ctx->clips.loaded || !ctx->clips.previewEngine) {
         return;
     }
-    const int targetMs = static_cast<int>((static_cast<long long>(ctx->clipsTimelinePosition) * (std::max)(1, ctx->clipsDurationMs)) / kClipsTimelineMax);
-    ctx->clipsPreviewEngine->SeekMilliseconds(targetMs);
-    if (ctx->clipsIsPlaying) {
-        ctx->clipsPreviewEngine->Play();
+    const int targetMs = static_cast<int>((static_cast<long long>(ctx->clips.timelinePosition) * (std::max)(1, ctx->clips.durationMs)) / kClipsTimelineMax);
+    ctx->clips.previewEngine->SeekMilliseconds(targetMs);
+    if (ctx->clips.isPlaying) {
+        ctx->clips.previewEngine->Play();
     }
 }
 
 void UpdateClipsTimelineFromMouse(AppContext* ctx, HWND control, LPARAM lParam)
 {
-    if (!ctx || !control || !ctx->clipsLoaded) {
+    if (!ctx || !control || !ctx->clips.loaded) {
         return;
     }
     RECT rc{};
     GetClientRect(control, &rc);
     const int x = static_cast<int>(static_cast<short>(LOWORD(lParam)));
-    ctx->clipsTimelinePosition = SliderValueFromPointX(rc, x, 0, kClipsTimelineMax, kClipsTimelineThumbWidthPx);
+    ctx->clips.timelinePosition = SliderValueFromPointX(rc, x, 0, kClipsTimelineMax, kClipsTimelineThumbWidthPx);
     SeekClipTimelineToSliderPosition(ctx);
     InvalidateControlAndParentRegion(control);
 }
 
 void UpdateClipsVolumeFromMouse(AppContext* ctx, HWND control, LPARAM lParam)
 {
-    if (!ctx || !control || !ctx->clipsLoaded) {
+    if (!ctx || !control || !ctx->clips.loaded) {
         return;
     }
     RECT rc{};
@@ -127,13 +129,13 @@ void DrawClipsSlider(const DRAWITEMSTRUCT* drawInfo, const AppContext* ctx, bool
         SelectObject(drawInfo->hDC, oldBrush);
     }
 
-    if (isTimeline && ctx->clipsLoaded && ctx->clipsDurationMs > 0) {
+    if (isTimeline && ctx->clips.loaded && ctx->clips.durationMs > 0) {
         int startSeconds = 0;
         int endSeconds = 0;
-        if (ParseClipTime(GetWindowTextString(ctx->clipsStartEdit), startSeconds)
-            && ParseClipTime(GetWindowTextString(ctx->clipsEndEdit), endSeconds)
+        if (ParseClipTime(GetWindowTextString(ctx->clips.startEdit), startSeconds)
+            && ParseClipTime(GetWindowTextString(ctx->clips.endEdit), endSeconds)
             && endSeconds > startSeconds) {
-            const int durationSeconds = (std::max)(1, ctx->clipsDurationMs / 1000);
+            const int durationSeconds = (std::max)(1, ctx->clips.durationMs / 1000);
             startSeconds = (std::clamp)(startSeconds, 0, durationSeconds);
             endSeconds = (std::clamp)(endSeconds, 0, durationSeconds);
             if (endSeconds > startSeconds) {
@@ -174,7 +176,7 @@ void DrawClipsSlider(const DRAWITEMSTRUCT* drawInfo, const AppContext* ctx, bool
         }
     }
 
-    const int sliderValue = isTimeline ? ctx->clipsTimelinePosition : ctx->clipsVolumePercent;
+    const int sliderValue = isTimeline ? ctx->clips.timelinePosition : ctx->clips.volumePercent;
     const int sliderMax = isTimeline ? kClipsTimelineMax : 100;
     const int thumbWidth = isTimeline ? kClipsTimelineThumbWidthPx : kClipsVolumeThumbWidthPx;
     const int trackLeft = static_cast<int>(track.left);
@@ -214,21 +216,21 @@ LRESULT CALLBACK ClipsSliderSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
     case WM_LBUTTONDOWN:
         SetCapture(hwnd);
         if (isTimeline) {
-            ctx->clipsTimelineDragActive = true;
-            ctx->clipsTimelineScrubbing = true;
+            ctx->clips.timelineDragActive = true;
+            ctx->clips.timelineScrubbing = true;
             UpdateClipsTimelineFromMouse(ctx, hwnd, lParam);
             UpdateClipsPositionLabel(ctx);
         } else {
-            ctx->clipsVolumeDragActive = true;
+            ctx->clips.volumeDragActive = true;
             UpdateClipsVolumeFromMouse(ctx, hwnd, lParam);
         }
         return 0;
     case WM_MOUSEMOVE:
         if (GetCapture() == hwnd) {
-            if (isTimeline && ctx->clipsTimelineDragActive) {
+            if (isTimeline && ctx->clips.timelineDragActive) {
                 UpdateClipsTimelineFromMouse(ctx, hwnd, lParam);
                 UpdateClipsPositionLabel(ctx);
-            } else if (isVolume && ctx->clipsVolumeDragActive) {
+            } else if (isVolume && ctx->clips.volumeDragActive) {
                 UpdateClipsVolumeFromMouse(ctx, hwnd, lParam);
             }
             return 0;
@@ -236,23 +238,23 @@ LRESULT CALLBACK ClipsSliderSubclassProc(HWND hwnd, UINT message, WPARAM wParam,
         break;
     case WM_LBUTTONUP:
         if (GetCapture() == hwnd) {
-            if (isTimeline && ctx->clipsTimelineDragActive) {
+            if (isTimeline && ctx->clips.timelineDragActive) {
                 UpdateClipsTimelineFromMouse(ctx, hwnd, lParam);
                 UpdateClipsPositionLabel(ctx);
-            } else if (isVolume && ctx->clipsVolumeDragActive) {
+            } else if (isVolume && ctx->clips.volumeDragActive) {
                 UpdateClipsVolumeFromMouse(ctx, hwnd, lParam);
             }
             ReleaseCapture();
-            ctx->clipsTimelineDragActive = false;
-            ctx->clipsVolumeDragActive = false;
-            ctx->clipsTimelineScrubbing = false;
+            ctx->clips.timelineDragActive = false;
+            ctx->clips.volumeDragActive = false;
+            ctx->clips.timelineScrubbing = false;
             return 0;
         }
         break;
     case WM_CAPTURECHANGED:
-        ctx->clipsTimelineDragActive = false;
-        ctx->clipsVolumeDragActive = false;
-        ctx->clipsTimelineScrubbing = false;
+        ctx->clips.timelineDragActive = false;
+        ctx->clips.volumeDragActive = false;
+        ctx->clips.timelineScrubbing = false;
         break;
     case WM_NCDESTROY:
         RemoveWindowSubclass(hwnd, ClipsSliderSubclassProc, 1);
@@ -275,96 +277,36 @@ struct FfmpegProcessResult {
     std::wstring output;
 };
 
-FfmpegProcessResult RunFfmpegProcess(const std::filesystem::path& executablePath, const std::wstring& arguments)
+FfmpegProcessResult RunFfmpegProcess(const std::filesystem::path& executablePath, const std::wstring& arguments, AppContext* ctx)
 {
+    const auto process = bean::core::RunProcess(executablePath, arguments, [ctx]() { return ctx->shuttingDown.load(); });
     FfmpegProcessResult result;
-    SECURITY_ATTRIBUTES securityAttributes{};
-    securityAttributes.nLength = sizeof(securityAttributes);
-    securityAttributes.bInheritHandle = TRUE;
-
-    HANDLE outputRead = nullptr;
-    HANDLE outputWrite = nullptr;
-    if (!CreatePipe(&outputRead, &outputWrite, &securityAttributes, 0)) {
-        result.launchError = GetLastError();
-        return result;
-    }
-    if (!SetHandleInformation(outputRead, HANDLE_FLAG_INHERIT, 0)) {
-        result.launchError = GetLastError();
-        CloseHandle(outputRead);
-        CloseHandle(outputWrite);
-        return result;
-    }
-
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    startupInfo.dwFlags = STARTF_USESTDHANDLES;
-    startupInfo.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
-    startupInfo.hStdOutput = outputWrite;
-    startupInfo.hStdError = outputWrite;
-    PROCESS_INFORMATION processInfo{};
-    std::wstring commandLine = L"\"" + executablePath.wstring() + L"\" " + arguments;
-    const BOOL created = CreateProcessW(
-        nullptr,
-        commandLine.data(),
-        nullptr,
-        nullptr,
-        TRUE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        executablePath.parent_path().wstring().c_str(),
-        &startupInfo,
-        &processInfo);
-    CloseHandle(outputWrite);
-
-    if (!created) {
-        result.launchError = GetLastError();
-        CloseHandle(outputRead);
-        return result;
-    }
-    result.launched = true;
-
-    std::string output;
-    std::thread outputReader([&output, outputRead]() {
-        std::array<char, 4096> buffer{};
-        DWORD bytesRead = 0;
-        while (ReadFile(outputRead, buffer.data(), static_cast<DWORD>(buffer.size()), &bytesRead, nullptr) && bytesRead > 0) {
-            if (output.size() < 64 * 1024) {
-                output.append(buffer.data(), (std::min)(static_cast<size_t>(bytesRead), 64 * 1024 - output.size()));
-            }
-        }
-        CloseHandle(outputRead);
-    });
-
-    WaitForSingleObject(processInfo.hProcess, INFINITE);
-    GetExitCodeProcess(processInfo.hProcess, &result.exitCode);
-    CloseHandle(processInfo.hThread);
-    CloseHandle(processInfo.hProcess);
-    outputReader.join();
-    result.output = ToWide(output);
+    result.launched = process.launched; result.launchError = process.launchError;
+    result.exitCode = process.exitCode; result.output = ToWide(process.output);
     return result;
 }
 
-void SetClipsExportStatus(AppContext* ctx, AppContext::ClipExportStatus status, const std::wstring& text)
+void SetClipsExportStatus(AppContext* ctx, ClipsState::ClipExportStatus status, const std::wstring& text)
 {
     if (!ctx) {
         return;
     }
-    ctx->clipsExportStatus = status;
+    ctx->clips.exportStatus = status;
     if (ctx->mainWindow) {
         KillTimer(ctx->mainWindow, kClipsExportStatusTimerId);
     }
-    if (ctx->clipsFfmpegWarning) {
-        UpdateTransparentStaticText(ctx->clipsFfmpegWarning, text.c_str());
-        ShowWindow(ctx->clipsFfmpegWarning, text.empty() ? SW_HIDE : SW_SHOW);
+    if (ctx->clips.ffmpegWarning) {
+        UpdateTransparentStaticText(ctx->clips.ffmpegWarning, text.c_str());
+        ShowWindow(ctx->clips.ffmpegWarning, text.empty() ? SW_HIDE : SW_SHOW);
     }
-    if (status == AppContext::ClipExportStatus::Success && ctx->mainWindow) {
+    if (status == ClipsState::ClipExportStatus::Success && ctx->mainWindow) {
         SetTimer(ctx->mainWindow, kClipsExportStatusTimerId, 10'000, nullptr);
     }
 }
 
 void ClearClipsExportStatus(AppContext* ctx)
 {
-    SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Idle, L"");
+    SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Idle, L"");
 }
 
 void BeginClipExport(AppContext* ctx, bool precise);
@@ -392,23 +334,23 @@ std::filesystem::path AllocateUniqueClipOutputPath(const std::filesystem::path& 
 
 int QueryClipPositionMs(const AppContext* ctx, int fallback)
 {
-    if (!ctx || !ctx->clipsPreviewEngine) {
+    if (!ctx || !ctx->clips.previewEngine) {
         return fallback;
     }
-    return ctx->clipsPreviewEngine->PositionMilliseconds();
+    return ctx->clips.previewEngine->PositionMilliseconds();
 }
 
 void CloseClipMedia(AppContext* ctx);
 
 void ApplyClipVideoWindowBounds(AppContext* ctx)
 {
-    if (!ctx || !ctx->clipsVideoSurface) {
+    if (!ctx || !ctx->clips.videoSurface) {
         return;
     }
-    if (ctx->clipsPreviewEngine && ctx->clipsPreviewEngine->IsReady()) {
-        ctx->clipsPreviewEngine->UpdatePlaybackWindow();
+    if (ctx->clips.previewEngine && ctx->clips.previewEngine->IsReady()) {
+        ctx->clips.previewEngine->UpdatePlaybackWindow();
     }
-    InvalidateRect(ctx->clipsVideoSurface, nullptr, FALSE);
+    InvalidateRect(ctx->clips.videoSurface, nullptr, FALSE);
 }
 
 void CloseClipMedia(AppContext* ctx)
@@ -416,30 +358,30 @@ void CloseClipMedia(AppContext* ctx)
     if (!ctx) {
         return;
     }
-    if (ctx->clipsPreviewEngine) {
-        ctx->clipsPreviewEngine->Close();
+    if (ctx->clips.previewEngine) {
+        ctx->clips.previewEngine->Close();
     }
-    ctx->clipsLoaded = false;
-    ctx->clipsIsPlaying = false;
-    ctx->clipsDurationMs = 0;
-    ctx->clipsVideoSourceWidth = 0;
-    ctx->clipsVideoSourceHeight = 0;
-    ctx->clipsLoadedPath.clear();
-    ctx->clipsTimelinePosition = 0;
-    ctx->clipsTimelineScrubbing = false;
+    ctx->clips.loaded = false;
+    ctx->clips.isPlaying = false;
+    ctx->clips.durationMs = 0;
+    ctx->clips.videoSourceWidth = 0;
+    ctx->clips.videoSourceHeight = 0;
+    ctx->clips.loadedPath.clear();
+    ctx->clips.timelinePosition = 0;
+    ctx->clips.timelineScrubbing = false;
 }
 
 void UpdateClipsPositionLabel(AppContext* ctx)
 {
-    if (!ctx || !ctx->clipsPositionText) {
+    if (!ctx || !ctx->clips.positionText) {
         return;
     }
     int currentMs = 0;
-    if (ctx->clipsLoaded) {
+    if (ctx->clips.loaded) {
         currentMs = QueryClipPositionMs(ctx, 0);
     }
-    const auto text = BuildClipPositionText(currentMs, ctx->clipsDurationMs);
-    UpdateTransparentStaticText(ctx->clipsPositionText, text.c_str());
+    const auto text = BuildClipPositionText(currentMs, ctx->clips.durationMs);
+    UpdateTransparentStaticText(ctx->clips.positionText, text.c_str());
 }
 
 void RefreshClipsPlaybackControls(AppContext* ctx)
@@ -449,7 +391,7 @@ void RefreshClipsPlaybackControls(AppContext* ctx)
     }
     const bool previewBusy = false;
     const bool ffmpegAvailable = ctx->ffmpegDetected;
-    const BOOL clipControlsEnabled = (ctx->clipsLoaded && !previewBusy) ? TRUE : FALSE;
+    const BOOL clipControlsEnabled = (ctx->clips.loaded && !previewBusy) ? TRUE : FALSE;
     const auto setEnabledIfChanged = [](HWND control, BOOL enabled) {
         if (!control || IsWindowEnabled(control) == enabled) {
             return false;
@@ -457,55 +399,55 @@ void RefreshClipsPlaybackControls(AppContext* ctx)
         EnableWindow(control, enabled);
         return true;
     };
-    if (ctx->clipsFfmpegWarning) {
-        if (ctx->clipsExportStatus == AppContext::ClipExportStatus::Idle) {
+    if (ctx->clips.ffmpegWarning) {
+        if (ctx->clips.exportStatus == ClipsState::ClipExportStatus::Idle) {
             const wchar_t* warningText = ffmpegAvailable
                 ? L""
                 : L"FFmpeg is required to export clips.";
-            UpdateTransparentStaticText(ctx->clipsFfmpegWarning, warningText);
+            UpdateTransparentStaticText(ctx->clips.ffmpegWarning, warningText);
             const bool shouldShow = !ffmpegAvailable;
-            if ((IsWindowVisible(ctx->clipsFfmpegWarning) != FALSE) != shouldShow) {
-                ShowWindow(ctx->clipsFfmpegWarning, shouldShow ? SW_SHOW : SW_HIDE);
+            if ((IsWindowVisible(ctx->clips.ffmpegWarning) != FALSE) != shouldShow) {
+                ShowWindow(ctx->clips.ffmpegWarning, shouldShow ? SW_SHOW : SW_HIDE);
             }
         } else {
-            if (!IsWindowVisible(ctx->clipsFfmpegWarning)) {
-                ShowWindow(ctx->clipsFfmpegWarning, SW_SHOW);
+            if (!IsWindowVisible(ctx->clips.ffmpegWarning)) {
+                ShowWindow(ctx->clips.ffmpegWarning, SW_SHOW);
             }
         }
     }
-    if (ctx->clipsSourceCombo) {
-        setEnabledIfChanged(ctx->clipsSourceCombo, TRUE);
+    if (ctx->clips.sourceCombo) {
+        setEnabledIfChanged(ctx->clips.sourceCombo, TRUE);
     }
-    setEnabledIfChanged(GetDlgItem(ctx->clipsPanel, IDC_CLIPS_REFRESH), previewBusy ? FALSE : TRUE);
-    if (ctx->clipsPlayPauseButton) {
-        const wchar_t* playPauseText = ctx->clipsIsPlaying ? L"Pause" : L"Play";
-        if (GetWindowTextString(ctx->clipsPlayPauseButton) != playPauseText) {
-            SetWindowTextW(ctx->clipsPlayPauseButton, playPauseText);
+    setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_REFRESH), previewBusy ? FALSE : TRUE);
+    if (ctx->clips.playPauseButton) {
+        const wchar_t* playPauseText = ctx->clips.isPlaying ? L"Pause" : L"Play";
+        if (GetWindowTextString(ctx->clips.playPauseButton) != playPauseText) {
+            SetWindowTextW(ctx->clips.playPauseButton, playPauseText);
         }
-        setEnabledIfChanged(ctx->clipsPlayPauseButton, clipControlsEnabled);
+        setEnabledIfChanged(ctx->clips.playPauseButton, clipControlsEnabled);
     }
-    if (ctx->clipsTimeline) {
-        if (setEnabledIfChanged(ctx->clipsTimeline, clipControlsEnabled)) {
-            InvalidateControlAndParentRegion(ctx->clipsTimeline);
-        }
-    }
-    if (ctx->clipsVolumeSlider) {
-        if (setEnabledIfChanged(ctx->clipsVolumeSlider, clipControlsEnabled)) {
-            InvalidateControlAndParentRegion(ctx->clipsVolumeSlider);
+    if (ctx->clips.timeline) {
+        if (setEnabledIfChanged(ctx->clips.timeline, clipControlsEnabled)) {
+            InvalidateControlAndParentRegion(ctx->clips.timeline);
         }
     }
-    if (ctx->clipsStartEdit) {
-        setEnabledIfChanged(ctx->clipsStartEdit, clipControlsEnabled);
+    if (ctx->clips.volumeSlider) {
+        if (setEnabledIfChanged(ctx->clips.volumeSlider, clipControlsEnabled)) {
+            InvalidateControlAndParentRegion(ctx->clips.volumeSlider);
+        }
     }
-    if (ctx->clipsEndEdit) {
-        setEnabledIfChanged(ctx->clipsEndEdit, clipControlsEnabled);
+    if (ctx->clips.startEdit) {
+        setEnabledIfChanged(ctx->clips.startEdit, clipControlsEnabled);
     }
-    setEnabledIfChanged(GetDlgItem(ctx->clipsPanel, IDC_CLIPS_SET_START), clipControlsEnabled);
-    setEnabledIfChanged(GetDlgItem(ctx->clipsPanel, IDC_CLIPS_SET_END), clipControlsEnabled);
+    if (ctx->clips.endEdit) {
+        setEnabledIfChanged(ctx->clips.endEdit, clipControlsEnabled);
+    }
+    setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_SET_START), clipControlsEnabled);
+    setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_SET_END), clipControlsEnabled);
     const BOOL exportEnabled =
-        (ctx->clipsLoaded && ffmpegAvailable && !previewBusy && !ctx->clipsExportInProgress.load()) ? TRUE : FALSE;
-    setEnabledIfChanged(GetDlgItem(ctx->clipsPanel, IDC_CLIPS_EXPORT), exportEnabled);
-    setEnabledIfChanged(GetDlgItem(ctx->clipsPanel, IDC_CLIPS_EXPORT_PRECISE), exportEnabled);
+        (ctx->clips.loaded && ffmpegAvailable && !previewBusy && !ctx->clips.exportInProgress.load()) ? TRUE : FALSE;
+    setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_EXPORT), exportEnabled);
+    setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_EXPORT_PRECISE), exportEnabled);
     UpdateClipsPositionLabel(ctx);
 }
 
@@ -514,37 +456,37 @@ void BeginClipExport(AppContext* ctx, bool precise)
     if (!ctx) {
         return;
     }
-    if (ctx->clipsExportInProgress.load()) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Exporting, L"Exporting...");
+    if (ctx->clips.exportInProgress.load()) {
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Exporting, L"Exporting...");
         return;
     }
-    if (!ctx->clipsLoaded || ctx->clipsLoadedPath.empty()) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Failure, L"Select and load a recording first.");
+    if (!ctx->clips.loaded || ctx->clips.loadedPath.empty()) {
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"Select and load a recording first.");
         return;
     }
-    if (!std::filesystem::exists(ctx->clipsLoadedPath)) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Failure, L"Selected recording file no longer exists.");
+    if (!std::filesystem::exists(ctx->clips.loadedPath)) {
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"Selected recording file no longer exists.");
         return;
     }
     int startSeconds = 0;
     int endSeconds = 0;
-    if (!ParseClipTime(GetWindowTextString(ctx->clipsStartEdit), startSeconds)
-        || !ParseClipTime(GetWindowTextString(ctx->clipsEndEdit), endSeconds)) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Failure, L"Start and end must be valid times (mm:ss).");
+    if (!ParseClipTime(GetWindowTextString(ctx->clips.startEdit), startSeconds)
+        || !ParseClipTime(GetWindowTextString(ctx->clips.endEdit), endSeconds)) {
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"Start and end must be valid times (mm:ss).");
         return;
     }
     if (endSeconds <= startSeconds) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Failure, L"End must be greater than start.");
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"End must be greater than start.");
         return;
     }
     const auto ffmpegPath = ResolveFfmpegExecutablePath(ctx);
     if (!ffmpegPath.has_value()) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Failure, L"FFmpeg executable could not be found.");
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"FFmpeg executable could not be found.");
         return;
     }
     const auto recordingsFolder = ResolveRecordingsFolderPath(ctx);
     if (recordingsFolder.empty()) {
-        SetClipsExportStatus(ctx, AppContext::ClipExportStatus::Failure, L"Recordings folder is unavailable.");
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"Recordings folder is unavailable.");
         return;
     }
     const auto clipsFolder = recordingsFolder / "Clips";
@@ -553,15 +495,15 @@ void BeginClipExport(AppContext* ctx, bool precise)
     if (clipsCreateEc) {
         SetClipsExportStatus(
             ctx,
-            AppContext::ClipExportStatus::Failure,
+            ClipsState::ClipExportStatus::Failure,
             std::wstring(L"Could not create Clips folder: ") + ToWide(clipsCreateEc.message()));
         return;
     }
 
-    const std::wstring sourceStem = ctx->clipsLoadedPath.stem().wstring();
-    const std::wstring extension = ctx->clipsLoadedPath.extension().wstring().empty()
+    const std::wstring sourceStem = ctx->clips.loadedPath.stem().wstring();
+    const std::wstring extension = ctx->clips.loadedPath.extension().wstring().empty()
         ? L".mp4"
-        : ctx->clipsLoadedPath.extension().wstring();
+        : ctx->clips.loadedPath.extension().wstring();
     std::wstringstream outputName;
     outputName << sourceStem << L"_clip_" << startSeconds << L"_" << endSeconds << extension;
     const auto outputPath = AllocateUniqueClipOutputPath(clipsFolder / outputName.str());
@@ -570,30 +512,30 @@ void BeginClipExport(AppContext* ctx, bool precise)
     // Fallback CRF 24 == High (see ResolveConstantQualityValueForPreset).
     constexpr int kDefaultPreciseExportCrf = 24;
     int preciseCrf = kDefaultPreciseExportCrf;
-    if (precise && ctx->runRepository) {
+    if (precise && ctx->services.runRepository) {
         std::string runLookupError;
-        if (const auto run = ctx->runRepository->GetRunByVideoPath(ctx->clipsLoadedPath, runLookupError);
+        if (const auto run = ctx->services.runRepository->GetRunByVideoPath(ctx->clips.loadedPath, runLookupError);
             run.has_value() && run->encoderPreset.has_value() && !run->encoderPreset->empty()) {
             preciseCrf = bean::obs::ResolveConstantQualityValueForPreset(*run->encoderPreset);
         }
     }
 
-    ctx->clipsExportInProgress.store(true);
+    ctx->clips.exportInProgress.store(true);
     RefreshClipsPlaybackControls(ctx);
     SetClipsExportStatus(
         ctx,
-        AppContext::ClipExportStatus::Exporting,
+        ClipsState::ClipExportStatus::Exporting,
         precise ? L"Exporting (precise)..." : L"Exporting (fast)...");
     SetStatus(
         ctx,
         std::wstring(precise ? L"Exporting precise clip to " : L"Exporting fast clip to ")
             + outputPath.filename().wstring() + L"...");
-    const std::filesystem::path inputPath = ctx->clipsLoadedPath;
+    const std::filesystem::path inputPath = ctx->clips.loadedPath;
     const std::filesystem::path ffmpegExe = *ffmpegPath;
-    LaunchAppWorker(ctx, [ctx, ffmpegExe, inputPath, outputPath, startSeconds, endSeconds, precise, preciseCrf]() {
+    if (!LaunchAppWorker(ctx, [ctx, ffmpegExe, inputPath, outputPath, startSeconds, endSeconds, precise, preciseCrf]() {
         const int durationSeconds = endSeconds - startSeconds;
         std::wstringstream arguments;
-        arguments << L"-y -hide_banner -v error"
+        arguments << L"-nostdin -y -hide_banner -v error"
                   << L" -ss " << startSeconds
                   << L" -i \"" << inputPath.wstring() << L"\""
                   << L" -t " << durationSeconds;
@@ -607,8 +549,9 @@ void BeginClipExport(AppContext* ctx, bool precise)
         } else {
             arguments << L" -c copy -avoid_negative_ts make_zero";
         }
-        arguments << L" \"" << outputPath.wstring() << L"\"";
-        const FfmpegProcessResult process = RunFfmpegProcess(ffmpegExe, arguments.str());
+        const auto temporaryPath = outputPath.parent_path() / (outputPath.stem().wstring() + L".exporting" + outputPath.extension().wstring());
+        arguments << L" \"" << temporaryPath.wstring() << L"\"";
+        const FfmpegProcessResult process = RunFfmpegProcess(ffmpegExe, arguments.str(), ctx);
 
         if (!process.launched) {
             auto* payload = new ClipExportCompletePayload();
@@ -620,12 +563,18 @@ void BeginClipExport(AppContext* ctx, bool precise)
                 std::wstring(L"Clip export failed to start (error ")
                     + std::to_wstring(process.launchError) + L") using "
                     + ffmpegExe.wstring() + L".");
-            ctx->clipsExportInProgress.store(false);
+            ctx->clips.exportInProgress.store(false);
             PostBeanAppMessage(ctx, WM_BEAN_CLIPS_UI_REFRESH);
             return;
         }
 
-        if (process.exitCode == 0) {
+        std::error_code outputError;
+        if (process.exitCode == 0) std::filesystem::rename(temporaryPath, outputPath, outputError);
+        if (process.exitCode != 0 || outputError) {
+            std::error_code cleanupError;
+            std::filesystem::remove(temporaryPath, cleanupError);
+        }
+        if (process.exitCode == 0 && !outputError) {
             auto* payload = new ClipExportCompletePayload();
             payload->success = true;
             payload->message = precise ? L"Precise export complete!" : L"Fast export complete!";
@@ -633,7 +582,7 @@ void BeginClipExport(AppContext* ctx, bool precise)
             PostStatus(ctx, std::wstring(L"Clip export complete: ") + outputPath.wstring());
         } else {
             auto* payload = new ClipExportCompletePayload();
-            payload->message = std::wstring(L"Export failed (ffmpeg exit code ")
+            payload->message = outputError ? L"Export failed: could not publish the clip file." : std::wstring(L"Export failed (ffmpeg exit code ")
                 + std::to_wstring(process.exitCode) + L").";
             PostOwnedAppMessage(ctx, WM_BEAN_CLIPS_EXPORT_COMPLETE, payload);
             std::wstring diagnostic = process.output;
@@ -648,21 +597,25 @@ void BeginClipExport(AppContext* ctx, bool precise)
                     + ffmpegExe.wstring()
                     + (diagnostic.empty() ? L"." : L"): " + diagnostic));
         }
-        ctx->clipsExportInProgress.store(false);
+        ctx->clips.exportInProgress.store(false);
         PostBeanAppMessage(ctx, WM_BEAN_CLIPS_UI_REFRESH);
-    });
+    })) {
+        ctx->clips.exportInProgress = false;
+        SetClipsExportStatus(ctx,ClipsState::ClipExportStatus::Failure,L"Export queue is full. Please try again.");
+        RefreshClipsPlaybackControls(ctx);
+    }
 }
 
 std::optional<std::filesystem::path> GetSelectedClipSourcePath(const AppContext* ctx)
 {
-    if (!ctx || !ctx->clipsSourceCombo) {
+    if (!ctx || !ctx->clips.sourceCombo) {
         return std::nullopt;
     }
-    const int selected = static_cast<int>(SendMessageW(ctx->clipsSourceCombo, CB_GETCURSEL, 0, 0));
-    if (selected < 0 || static_cast<size_t>(selected) >= ctx->clipSourceItems.size()) {
+    const int selected = static_cast<int>(SendMessageW(ctx->clips.sourceCombo, CB_GETCURSEL, 0, 0));
+    if (selected < 0 || static_cast<size_t>(selected) >= ctx->clips.clipSourceItems.size()) {
         return std::nullopt;
     }
-    return ctx->clipSourceItems[static_cast<size_t>(selected)];
+    return ctx->clips.clipSourceItems[static_cast<size_t>(selected)];
 }
 
 std::optional<std::filesystem::path> ResolveFfmpegExecutablePath(AppContext* ctx)
@@ -687,70 +640,34 @@ std::optional<std::filesystem::path> ResolveFfmpegExecutablePath(AppContext* ctx
     return resolvedPath;
 }
 
-bool IsFfmpegExecutableRunnable(const std::filesystem::path& executablePath)
+bool IsFfmpegExecutableRunnable(const std::filesystem::path& executablePath, const std::function<bool()>& cancelled)
 {
-    if (executablePath.empty() || !std::filesystem::exists(executablePath)) {
-        return false;
-    }
-
-    STARTUPINFOW startupInfo{};
-    startupInfo.cb = sizeof(startupInfo);
-    PROCESS_INFORMATION processInfo{};
-    std::wstring commandLine = L"\"" + executablePath.wstring() + L"\" -hide_banner -version";
-    const BOOL created = CreateProcessW(
-        nullptr,
-        commandLine.data(),
-        nullptr,
-        nullptr,
-        FALSE,
-        CREATE_NO_WINDOW,
-        nullptr,
-        executablePath.parent_path().wstring().c_str(),
-        &startupInfo,
-        &processInfo);
-    if (!created) {
-        return false;
-    }
-
-    // Bounded wait: "ffmpeg -version" is near-instant, and a hung binary must
-    // not pin the probe thread forever.
-    constexpr DWORD kProbeTimeoutMs = 5000;
-    const DWORD waitResult = WaitForSingleObject(processInfo.hProcess, kProbeTimeoutMs);
-    if (waitResult != WAIT_OBJECT_0) {
-        TerminateProcess(processInfo.hProcess, 1);
-        WaitForSingleObject(processInfo.hProcess, 1000);
-        CloseHandle(processInfo.hThread);
-        CloseHandle(processInfo.hProcess);
-        return false;
-    }
-
-    DWORD exitCode = 1;
-    const BOOL gotExitCode = GetExitCodeProcess(processInfo.hProcess, &exitCode);
-    CloseHandle(processInfo.hThread);
-    CloseHandle(processInfo.hProcess);
-    return gotExitCode && exitCode == 0;
+    std::error_code error;
+    if (executablePath.empty() || !std::filesystem::exists(executablePath,error) || error) return false;
+    const auto result = bean::core::RunProcess(executablePath,L"-nostdin -hide_banner -version",cancelled,5000);
+    return result.launched && !result.cancelled && !result.timedOut && result.exitCode == 0;
 }
 
 bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
 {
-    if (!ctx || !ctx->clipsSourceCombo) {
+    if (!ctx || !ctx->clips.sourceCombo) {
         return false;
     }
-    const int selected = static_cast<int>(SendMessageW(ctx->clipsSourceCombo, CB_GETCURSEL, 0, 0));
-    if (selected < 0 || static_cast<size_t>(selected) >= ctx->clipSourceItems.size()) {
+    const int selected = static_cast<int>(SendMessageW(ctx->clips.sourceCombo, CB_GETCURSEL, 0, 0));
+    if (selected < 0 || static_cast<size_t>(selected) >= ctx->clips.clipSourceItems.size()) {
         CloseClipMedia(ctx);
-        ctx->clipsTimelinePosition = 0;
-        if (ctx->clipsStartEdit) {
-            SetWindowTextW(ctx->clipsStartEdit, L"00:00");
+        ctx->clips.timelinePosition = 0;
+        if (ctx->clips.startEdit) {
+            SetWindowTextW(ctx->clips.startEdit, L"00:00");
         }
-        if (ctx->clipsEndEdit) {
-            SetWindowTextW(ctx->clipsEndEdit, L"00:00");
+        if (ctx->clips.endEdit) {
+            SetWindowTextW(ctx->clips.endEdit, L"00:00");
         }
         RefreshClipsPlaybackControls(ctx);
         return false;
     }
 
-    const auto selectedPath = ctx->clipSourceItems[static_cast<size_t>(selected)];
+    const auto selectedPath = ctx->clips.clipSourceItems[static_cast<size_t>(selected)];
     if (!std::filesystem::exists(selectedPath)) {
         CloseClipMedia(ctx);
         RefreshClipsPlaybackControls(ctx);
@@ -759,14 +676,14 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
         }
         return false;
     }
-    if (ctx->clipsLoaded && ctx->clipsLoadedPath.lexically_normal() == selectedPath.lexically_normal()) {
+    if (ctx->clips.loaded && ctx->clips.loadedPath.lexically_normal() == selectedPath.lexically_normal()) {
         RefreshClipsPlaybackControls(ctx);
         return true;
     }
 
-    if (!ctx->clipsPreviewEngine) {
-        ctx->clipsPreviewEngine = std::make_unique<ClipPreviewEngine>(ctx->mainWindow, ctx->clipsVideoSurface);
-        const HRESULT initializeHr = ctx->clipsPreviewEngine->Initialize();
+    if (!ctx->clips.previewEngine) {
+        ctx->clips.previewEngine = std::make_unique<ClipPreviewEngine>(ctx->mainWindow, ctx->clips.videoSurface);
+        const HRESULT initializeHr = ctx->clips.previewEngine->Initialize();
         if (FAILED(initializeHr)) {
             if (reportStatus) {
                 SetStatus(ctx, L"Could not initialize Media Foundation clip preview (" + FormatHresultHex(initializeHr) + L").");
@@ -776,14 +693,14 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
         }
     }
 
-    const bool selectionChanged = ctx->clipsLoadedPath.empty()
-        || ctx->clipsLoadedPath.lexically_normal() != selectedPath.lexically_normal();
+    const bool selectionChanged = ctx->clips.loadedPath.empty()
+        || ctx->clips.loadedPath.lexically_normal() != selectedPath.lexically_normal();
     if (selectionChanged) {
         CloseClipMedia(ctx);
-        ctx->clipsLoadedPath = selectedPath;
-        const HRESULT openHr = ctx->clipsPreviewEngine->Open(selectedPath);
+        ctx->clips.loadedPath = selectedPath;
+        const HRESULT openHr = ctx->clips.previewEngine->Open(selectedPath);
         if (FAILED(openHr)) {
-            ctx->clipsLoadedPath.clear();
+            ctx->clips.loadedPath.clear();
             if (reportStatus) {
                 SetStatus(ctx, L"Could not load clip preview with Media Foundation (" + FormatHresultHex(openHr) + L").");
             }
@@ -795,8 +712,8 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
         }
     }
 
-    if (!ctx->clipsPreviewEngine->IsReady()) {
-        ctx->clipsLoaded = false;
+    if (!ctx->clips.previewEngine->IsReady()) {
+        ctx->clips.loaded = false;
         RefreshClipsPlaybackControls(ctx);
         return false;
     }
@@ -804,31 +721,31 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
     // Media Foundation may retain the previous source's current time while
     // the new source is loading. Force the newly selected clip to its start
     // before syncing the UI playhead from the engine.
-    ctx->clipsPreviewEngine->SeekMilliseconds(0);
-    const auto nativeSize = ctx->clipsPreviewEngine->NativeVideoSize();
-    ctx->clipsVideoSourceWidth = nativeSize.first;
-    ctx->clipsVideoSourceHeight = nativeSize.second;
+    ctx->clips.previewEngine->SeekMilliseconds(0);
+    const auto nativeSize = ctx->clips.previewEngine->NativeVideoSize();
+    ctx->clips.videoSourceWidth = nativeSize.first;
+    ctx->clips.videoSourceHeight = nativeSize.second;
     ApplyClipVideoWindowBounds(ctx);
-    ctx->clipsDurationMs = ctx->clipsPreviewEngine->DurationMilliseconds();
-    if (ctx->clipsDurationMs <= 0) {
+    ctx->clips.durationMs = ctx->clips.previewEngine->DurationMilliseconds();
+    if (ctx->clips.durationMs <= 0) {
         // Some graph combinations fail duration probe until playback advances;
         // keep controls usable and let live position updates refine state.
-        ctx->clipsDurationMs = 1000;
+        ctx->clips.durationMs = 1000;
     }
-    ctx->clipsLoaded = true;
-    ctx->clipsIsPlaying = false;
-    ctx->clipsLoadedPath = selectedPath;
+    ctx->clips.loaded = true;
+    ctx->clips.isPlaying = false;
+    ctx->clips.loadedPath = selectedPath;
 
-    ctx->clipsTimelinePosition = 0;
-    if (ctx->clipsStartEdit) {
-        SetWindowTextW(ctx->clipsStartEdit, L"00:00");
+    ctx->clips.timelinePosition = 0;
+    if (ctx->clips.startEdit) {
+        SetWindowTextW(ctx->clips.startEdit, L"00:00");
     }
-    if (ctx->clipsEndEdit) {
+    if (ctx->clips.endEdit) {
         SetWindowTextW(
-            ctx->clipsEndEdit,
-            FormatElapsed(std::chrono::seconds((std::max)(0, ctx->clipsDurationMs / 1000))).c_str());
+            ctx->clips.endEdit,
+            FormatElapsed(std::chrono::seconds((std::max)(0, ctx->clips.durationMs / 1000))).c_str());
     }
-    ApplyClipVolumePercent(ctx, ctx->clipsVolumePercent);
+    ApplyClipVolumePercent(ctx, ctx->clips.volumePercent);
     RefreshClipsPlaybackControls(ctx);
     if (reportStatus) {
         SetStatus(ctx, std::wstring(L"Loaded clip: ") + selectedPath.filename().wstring());
@@ -851,38 +768,28 @@ bool ClipSourceListsEqual(
     return true;
 }
 
-void RefreshClipsSourceList(AppContext* ctx)
+void RefreshClipsSourceList(AppContext* ctx, bool refresh)
 {
-    if (!ctx || !ctx->clipsSourceCombo) {
+    if (!ctx || !ctx->clips.sourceCombo) {
         return;
     }
 
+    if (ctx->mainWindow && refresh) { BeginLibraryRefresh(ctx); return; }
     const auto folderPath = ResolveRecordingsFolderPath(ctx);
-    if (folderPath.empty() || !std::filesystem::exists(folderPath)) {
-        const bool hasComboItems = SendMessageW(ctx->clipsSourceCombo, CB_GETCOUNT, 0, 0) > 0;
-        if (!ctx->clipSourceItems.empty() || hasComboItems
-            || ctx->clipsLoaded || !ctx->clipsLoadedPath.empty()) {
-            ctx->clipSourceItems.clear();
-            if (hasComboItems) {
-                SendMessageW(ctx->clipsSourceCombo, CB_RESETCONTENT, 0, 0);
-            }
-            CloseClipMedia(ctx);
-            RefreshClipsPlaybackControls(ctx);
-        }
-        SetStatus(ctx, L"Recordings folder unavailable for clips.");
-        return;
-    }
-
-    const std::vector<std::filesystem::path> files = EnumerateRecordingMediaFiles(folderPath);
-    const bool sourceListChanged = !ClipSourceListsEqual(ctx->clipSourceItems, files);
-    const std::wstring existingSelection = GetWindowTextString(ctx->clipsSourceCombo);
+    std::vector<std::filesystem::path> files;
+    if (ctx->recordings.library) {
+        for (const auto& file : ctx->recordings.library->files)
+            if (RecordingPathKey(file.path.parent_path()) == RecordingPathKey(folderPath)) files.push_back(file.path);
+    } else if (!ctx->mainWindow) files = EnumerateRecordingMediaFiles(folderPath);
+    const bool sourceListChanged = !ClipSourceListsEqual(ctx->clips.clipSourceItems, files);
+    const std::wstring existingSelection = GetWindowTextString(ctx->clips.sourceCombo);
     if (sourceListChanged) {
-        ctx->clipSourceItems.clear();
-        SendMessageW(ctx->clipsSourceCombo, CB_RESETCONTENT, 0, 0);
-        ctx->clipSourceItems = files;
+        ctx->clips.clipSourceItems.clear();
+        SendMessageW(ctx->clips.sourceCombo, CB_RESETCONTENT, 0, 0);
+        ctx->clips.clipSourceItems = files;
         for (const auto& file : files) {
             const auto display = file.filename().wstring();
-            SendMessageW(ctx->clipsSourceCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(display.c_str()));
+            SendMessageW(ctx->clips.sourceCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(display.c_str()));
         }
     }
     int restoreSelectionIndex = -1;
@@ -898,17 +805,17 @@ void RefreshClipsSourceList(AppContext* ctx)
             restoreSelectionIndex = 0;
         }
         const int currentSelection = static_cast<int>(SendMessageW(
-            ctx->clipsSourceCombo,
+            ctx->clips.sourceCombo,
             CB_GETCURSEL,
             0,
             0));
         if (currentSelection != restoreSelectionIndex) {
-            SendMessageW(ctx->clipsSourceCombo, CB_SETCURSEL, static_cast<WPARAM>(restoreSelectionIndex), 0);
+            SendMessageW(ctx->clips.sourceCombo, CB_SETCURSEL, static_cast<WPARAM>(restoreSelectionIndex), 0);
         }
         const auto selectedPath = files[static_cast<size_t>(restoreSelectionIndex)];
         bool alreadyLoadedSelection = false;
-        if (ctx->clipsLoaded && !ctx->clipsLoadedPath.empty()) {
-            alreadyLoadedSelection = (ctx->clipsLoadedPath.lexically_normal() == selectedPath.lexically_normal());
+        if (ctx->clips.loaded && !ctx->clips.loadedPath.empty()) {
+            alreadyLoadedSelection = (ctx->clips.loadedPath.lexically_normal() == selectedPath.lexically_normal());
         }
         if (!alreadyLoadedSelection) {
             LoadClipFromSelection(ctx, true);
@@ -917,7 +824,7 @@ void RefreshClipsSourceList(AppContext* ctx)
             RefreshClipsPlaybackControls(ctx);
         }
     } else {
-        if (ctx->clipsLoaded || !ctx->clipsLoadedPath.empty() || ctx->clipsDurationMs != 0) {
+        if (ctx->clips.loaded || !ctx->clips.loadedPath.empty() || ctx->clips.durationMs != 0) {
             CloseClipMedia(ctx);
             RefreshClipsPlaybackControls(ctx);
         }
@@ -926,30 +833,30 @@ void RefreshClipsSourceList(AppContext* ctx)
 
 void SyncClipTimelineFromPlayback(AppContext* ctx)
 {
-    if (!ctx || !ctx->clipsLoaded || !ctx->clipsTimeline || ctx->clipsTimelineScrubbing || ctx->clipsDurationMs <= 0) {
+    if (!ctx || !ctx->clips.loaded || !ctx->clips.timeline || ctx->clips.timelineScrubbing || ctx->clips.durationMs <= 0) {
         return;
     }
     // A newly loaded clip is paused at the start. Media Foundation can report
     // a tiny nonzero startup timestamp; converting that against a very short
     // duration makes the playhead visibly jump forward. Keep an explicitly
     // left-positioned paused clip at zero until playback or a user seek moves it.
-    if (!ctx->clipsIsPlaying && ctx->clipsTimelinePosition == 0) {
+    if (!ctx->clips.isPlaying && ctx->clips.timelinePosition == 0) {
         return;
     }
     const int currentMs = QueryClipPositionMs(ctx, 0);
-    if (!ctx->clipsIsPlaying && currentMs == 0 && ctx->clipsTimelinePosition > 0) {
+    if (!ctx->clips.isPlaying && currentMs == 0 && ctx->clips.timelinePosition > 0) {
         // Media Foundation can briefly report zero while a paused seek is
         // being applied. Do not overwrite the user's seek with that transient
         // value; the next media event/timer tick will provide the real time.
         return;
     }
     const int nextTimelinePosition = (std::clamp)(
-        static_cast<int>((static_cast<long long>(currentMs) * kClipsTimelineMax) / (std::max)(1, ctx->clipsDurationMs)),
+        static_cast<int>((static_cast<long long>(currentMs) * kClipsTimelineMax) / (std::max)(1, ctx->clips.durationMs)),
         0,
         kClipsTimelineMax);
-    if (ctx->clipsTimelinePosition != nextTimelinePosition) {
-        ctx->clipsTimelinePosition = nextTimelinePosition;
-        InvalidateControlAndParentRegion(ctx->clipsTimeline);
+    if (ctx->clips.timelinePosition != nextTimelinePosition) {
+        ctx->clips.timelinePosition = nextTimelinePosition;
+        InvalidateControlAndParentRegion(ctx->clips.timeline);
     }
     UpdateClipsPositionLabel(ctx);
 }

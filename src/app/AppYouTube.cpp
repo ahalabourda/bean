@@ -10,10 +10,10 @@
 
 int GetSelectedYouTubeMediaIndex(AppContext* ctx)
 {
-    if (!ctx || !ctx->youtubeMediaList) {
+    if (!ctx || !ctx->youtube.mediaList) {
         return -1;
     }
-    return GetBeanFileListSelectedIndex(ctx->youtubeMediaList);
+    return GetBeanFileListSelectedIndex(ctx->youtube.mediaList);
 }
 
 std::wstring DefaultYouTubeTitle(const std::filesystem::path& path)
@@ -32,20 +32,20 @@ void SortYouTubeMediaItems(AppContext* ctx)
         return;
     }
     YouTubeMediaSortColumn sortColumn = YouTubeMediaSortColumn::Type;
-    switch (ctx->youtubeSortColumn) {
-    case AppContext::YouTubeSortColumn::Name:
+    switch (ctx->youtube.sortColumn) {
+    case YouTubeState::YouTubeSortColumn::Name:
         sortColumn = YouTubeMediaSortColumn::Name;
         break;
-    case AppContext::YouTubeSortColumn::Date:
+    case YouTubeState::YouTubeSortColumn::Date:
         sortColumn = YouTubeMediaSortColumn::Date;
         break;
-    case AppContext::YouTubeSortColumn::Type:
+    case YouTubeState::YouTubeSortColumn::Type:
         break;
     }
     SortYouTubeMediaFiles(
-        ctx->youtubeMediaItems,
+        ctx->youtube.mediaItems,
         sortColumn,
-        ctx->youtubeSortAscending);
+        ctx->youtube.sortAscending);
 }
 
 bool YouTubeMediaItemsEqual(
@@ -69,12 +69,12 @@ bool YouTubeMediaItemsEqual(
 
 void RepopulateYouTubeMediaList(AppContext* ctx)
 {
-    if (!ctx || !ctx->youtubeMediaList) {
+    if (!ctx || !ctx->youtube.mediaList) {
         return;
     }
 
-    ctx->youtubeMediaSelectedIndex = -1;
-    RefreshBeanFileList(ctx->youtubeMediaList);
+    ctx->youtube.mediaSelectedIndex = -1;
+    RefreshBeanFileList(ctx->youtube.mediaList);
 }
 
 

@@ -1,3 +1,4 @@
+#include "app/AppLibraryController.h"
 #include "app/AppRecordings.h"
 
 #include "app/AppDraw.h"
@@ -34,7 +35,7 @@ void BackfillRecordingParticipantsFromKnownGuids(AppContext* ctx)
     };
 
     std::unordered_map<std::string, GuidProfile> profiles;
-    for (const auto& recording : ctx->allRecordingItems) {
+    for (const auto& recording : ctx->recordings.allRecordingItems) {
         for (const auto& participant : recording.participants) {
             if (participant.guid.empty()) {
                 continue;
@@ -58,7 +59,7 @@ void BackfillRecordingParticipantsFromKnownGuids(AppContext* ctx)
         }
     }
 
-    for (auto& recording : ctx->allRecordingItems) {
+    for (auto& recording : ctx->recordings.allRecordingItems) {
         for (auto& participant : recording.participants) {
             if (participant.guid.empty()) {
                 continue;
@@ -89,11 +90,11 @@ void BackfillRecordingParticipantsFromKnownGuids(AppContext* ctx)
 
 void UpdateRecordingParticipantsPane(AppContext* ctx, int)
 {
-    if (!ctx || !ctx->recordingsInfoText) {
+    if (!ctx || !ctx->recordings.infoText) {
         return;
     }
-    ctx->participantsSelectedIndex = -1;
-    RefreshBeanFileList(ctx->recordingsInfoText);
+    ctx->recordings.participantsSelectedIndex = -1;
+    RefreshBeanFileList(ctx->recordings.infoText);
 }
 
 void UpdateRecordingInfoPane(AppContext* ctx, int selectedIndex)
@@ -102,7 +103,7 @@ void UpdateRecordingInfoPane(AppContext* ctx, int selectedIndex)
         return;
     }
     UpdateRecordingParticipantsPane(ctx, selectedIndex);
-    if (selectedIndex < 0 || static_cast<size_t>(selectedIndex) >= ctx->recordingItems.size()) {
+    if (selectedIndex < 0 || static_cast<size_t>(selectedIndex) >= ctx->recordings.recordingItems.size()) {
         return;
     }
 }
@@ -118,41 +119,41 @@ RecordingFilterCriteria ReadRecordingFilterCriteria(const AppContext* ctx)
     if (!ctx) {
         return criteria;
     }
-    if (ctx->recordingsFilterTypeManualCheck
-        || ctx->recordingsFilterTypeMythicCheck
-        || ctx->recordingsFilterTypeRaidCheck
-        || ctx->recordingsFilterTypePvpCheck) {
-        criteria.includeManual = RecordingFilterCheckboxChecked(ctx->recordingsFilterTypeManualCheck);
-        criteria.includeMythicPlus = RecordingFilterCheckboxChecked(ctx->recordingsFilterTypeMythicCheck);
-        criteria.includeRaid = RecordingFilterCheckboxChecked(ctx->recordingsFilterTypeRaidCheck);
-        criteria.includePvp = RecordingFilterCheckboxChecked(ctx->recordingsFilterTypePvpCheck);
+    if (ctx->recordings.filterTypeManualCheck
+        || ctx->recordings.filterTypeMythicCheck
+        || ctx->recordings.filterTypeRaidCheck
+        || ctx->recordings.filterTypePvpCheck) {
+        criteria.includeManual = RecordingFilterCheckboxChecked(ctx->recordings.filterTypeManualCheck);
+        criteria.includeMythicPlus = RecordingFilterCheckboxChecked(ctx->recordings.filterTypeMythicCheck);
+        criteria.includeRaid = RecordingFilterCheckboxChecked(ctx->recordings.filterTypeRaidCheck);
+        criteria.includePvp = RecordingFilterCheckboxChecked(ctx->recordings.filterTypePvpCheck);
     }
-    if (ctx->recordingsFilterTimedCombo) {
-        const LRESULT selected = SendMessageW(ctx->recordingsFilterTimedCombo, CB_GETCURSEL, 0, 0);
+    if (ctx->recordings.filterTimedCombo) {
+        const LRESULT selected = SendMessageW(ctx->recordings.filterTimedCombo, CB_GETCURSEL, 0, 0);
         if (selected == 1) {
             criteria.outcome = RecordingOutcomeFilter::Timed;
         } else if (selected == 2) {
             criteria.outcome = RecordingOutcomeFilter::Depleted;
         }
     }
-    if (ctx->recordingsFilterKeyEdit) {
+    if (ctx->recordings.filterKeyEdit) {
         RecordingKeyLevelFilter keyFilter;
-        if (ParseRecordingKeyLevelFilter(GetWindowTextString(ctx->recordingsFilterKeyEdit), keyFilter)) {
+        if (ParseRecordingKeyLevelFilter(GetWindowTextString(ctx->recordings.filterKeyEdit), keyFilter)) {
             criteria.keyLevel = keyFilter;
         }
     }
-    if (ctx->recordingsFilterCharsEdit) {
-        criteria.characterNames = ParseRecordingCharacterNameFilter(GetWindowTextString(ctx->recordingsFilterCharsEdit));
+    if (ctx->recordings.filterCharsEdit) {
+        criteria.characterNames = ParseRecordingCharacterNameFilter(GetWindowTextString(ctx->recordings.filterCharsEdit));
     }
     return criteria;
 }
 
-RecordingFilterItem ToRecordingFilterItem(const AppContext::RecordingItem& item)
+RecordingFilterItem ToRecordingFilterItem(const RecordingsState::RecordingItem& item)
 {
     RecordingFilterItem filterItem;
     filterItem.kind = item.kind;
-    filterItem.timed = item.outcome == AppContext::RecordingItem::Outcome::Success;
-    filterItem.depleted = item.outcome == AppContext::RecordingItem::Outcome::Failure;
+    filterItem.timed = item.outcome == RecordingsState::RecordingItem::Outcome::Success;
+    filterItem.depleted = item.outcome == RecordingsState::RecordingItem::Outcome::Failure;
     filterItem.keystoneLevel = item.keystoneLevel;
     for (const auto& participant : item.participants) {
         if (!participant.name.empty() && !IsLikelyInvalidParticipantName(participant.name)) {
@@ -163,27 +164,27 @@ RecordingFilterItem ToRecordingFilterItem(const AppContext::RecordingItem& item)
 }
 
 bool RecordingListDisplayEqual(
-    const std::vector<AppContext::RecordingItem>& left,
-    const std::vector<AppContext::RecordingItem>& right);
+    const std::vector<RecordingsState::RecordingItem>& left,
+    const std::vector<RecordingsState::RecordingItem>& right);
 
 void UpdateRecordingsFolderSummary(AppContext* ctx, const std::wstring& folder)
 {
-    if (!ctx || !ctx->recordingsLabel) {
+    if (!ctx || !ctx->recordings.label) {
         return;
     }
     std::wostringstream summary;
     summary << L"Folder: " << folder << L" (";
-    if (ctx->recordingItems.size() != ctx->allRecordingItems.size()) {
-        summary << ctx->recordingItems.size() << L" of " << ctx->allRecordingItems.size();
+    if (ctx->recordings.recordingItems.size() != ctx->recordings.allRecordingItems.size()) {
+        summary << ctx->recordings.recordingItems.size() << L" of " << ctx->recordings.allRecordingItems.size();
     } else {
-        summary << ctx->allRecordingItems.size();
+        summary << ctx->recordings.allRecordingItems.size();
     }
     summary << L" file";
-    if (ctx->allRecordingItems.size() != 1) {
+    if (ctx->recordings.allRecordingItems.size() != 1) {
         summary << L"s";
     }
     summary << L")";
-    UpdateTransparentStaticText(ctx->recordingsLabel, summary.str().c_str());
+    UpdateTransparentStaticText(ctx->recordings.label, summary.str().c_str());
 }
 
 void ApplyRecordingFilters(AppContext* ctx)
@@ -193,15 +194,15 @@ void ApplyRecordingFilters(AppContext* ctx)
     }
 
     std::filesystem::path selectedPath;
-    if (ctx->recordingsSelectedIndex >= 0
-        && static_cast<size_t>(ctx->recordingsSelectedIndex) < ctx->recordingItems.size()) {
-        selectedPath = ctx->recordingItems[static_cast<size_t>(ctx->recordingsSelectedIndex)].path;
+    if (ctx->recordings.selectedIndex >= 0
+        && static_cast<size_t>(ctx->recordings.selectedIndex) < ctx->recordings.recordingItems.size()) {
+        selectedPath = ctx->recordings.recordingItems[static_cast<size_t>(ctx->recordings.selectedIndex)].path;
     }
 
     const auto criteria = ReadRecordingFilterCriteria(ctx);
-    std::vector<AppContext::RecordingItem> visible;
-    visible.reserve(ctx->allRecordingItems.size());
-    for (const auto& item : ctx->allRecordingItems) {
+    std::vector<RecordingsState::RecordingItem> visible;
+    visible.reserve(ctx->recordings.allRecordingItems.size());
+    for (const auto& item : ctx->recordings.allRecordingItems) {
         if (RecordingMatchesFilter(ToRecordingFilterItem(item), criteria)) {
             visible.push_back(item);
         }
@@ -217,20 +218,19 @@ void ApplyRecordingFilters(AppContext* ctx)
         }
     }
 
-    const bool displayChanged = !RecordingListDisplayEqual(ctx->recordingItems, visible)
-        || ctx->recordingsSelectedIndex != nextSelectedIndex;
-    ctx->recordingItems = std::move(visible);
-    ctx->recordingsSelectedIndex = nextSelectedIndex;
-    if (displayChanged && ctx->recordingsList) {
-        RefreshBeanFileList(ctx->recordingsList);
-        UpdateRecordingInfoPane(ctx, ctx->recordingsSelectedIndex);
+    const bool displayChanged = true;
+    ctx->recordings.recordingItems = std::move(visible);
+    ctx->recordings.selectedIndex = nextSelectedIndex;
+    if (displayChanged && ctx->recordings.list) {
+        RefreshBeanFileList(ctx->recordings.list);
+        UpdateRecordingInfoPane(ctx, ctx->recordings.selectedIndex);
     }
 
-    std::wstring folder = GetWindowTextString(ctx->outputEdit);
+    std::wstring folder = GetWindowTextString(ctx->configuration.outputEdit);
     if (folder.empty()) {
-        folder = ToWide(ctx->settings.outputDirectory.string());
+        folder = ToWide(bean::util::ToUtf8(ctx->services.settings.outputDirectory));
     }
-    if (!folder.empty() && DirectoryExists(folder)) {
+    if (!folder.empty()) {
         UpdateRecordingsFolderSummary(ctx, folder);
     }
 }
@@ -241,15 +241,15 @@ void SortRecordingItems(AppContext* ctx)
         return;
     }
 
-    const auto column = ctx->recordingSortColumn;
-    const bool asc = ctx->recordingSortAscending;
-    std::sort(ctx->allRecordingItems.begin(), ctx->allRecordingItems.end(), [column, asc](const AppContext::RecordingItem& a, const AppContext::RecordingItem& b) {
+    const auto column = ctx->recordings.recordingSortColumn;
+    const bool asc = ctx->recordings.recordingSortAscending;
+    std::sort(ctx->recordings.allRecordingItems.begin(), ctx->recordings.allRecordingItems.end(), [column, asc](const RecordingsState::RecordingItem& a, const RecordingsState::RecordingItem& b) {
         int cmp = 0;
         switch (column) {
-        case AppContext::RecordingSortColumn::Dungeon:
+        case RecordingsState::RecordingSortColumn::Dungeon:
             cmp = _wcsicmp(a.dungeonName.c_str(), b.dungeonName.c_str());
             break;
-        case AppContext::RecordingSortColumn::Keystone:
+        case RecordingsState::RecordingSortColumn::Keystone:
             if (a.keystoneLevel < b.keystoneLevel) {
                 cmp = -1;
             } else if (a.keystoneLevel > b.keystoneLevel) {
@@ -258,7 +258,7 @@ void SortRecordingItems(AppContext* ctx)
                 cmp = 0;
             }
             break;
-        case AppContext::RecordingSortColumn::Duration:
+        case RecordingsState::RecordingSortColumn::Duration:
             if (a.duration < b.duration) {
                 cmp = -1;
             } else if (a.duration > b.duration) {
@@ -267,7 +267,7 @@ void SortRecordingItems(AppContext* ctx)
                 cmp = 0;
             }
             break;
-        case AppContext::RecordingSortColumn::Date:
+        case RecordingsState::RecordingSortColumn::Date:
             if (a.modified < b.modified) {
                 cmp = -1;
             } else if (a.modified > b.modified) {
@@ -283,18 +283,18 @@ void SortRecordingItems(AppContext* ctx)
 
 void RepopulateRecordingsListControl(AppContext* ctx)
 {
-    if (!ctx || !ctx->recordingsList) {
+    if (!ctx || !ctx->recordings.list) {
         return;
     }
 
-    ctx->recordingsSelectedIndex = -1;
-    RefreshBeanFileList(ctx->recordingsList);
-    UpdateRecordingInfoPane(ctx, ctx->recordingsSelectedIndex);
+    ctx->recordings.selectedIndex = -1;
+    RefreshBeanFileList(ctx->recordings.list);
+    UpdateRecordingInfoPane(ctx, ctx->recordings.selectedIndex);
 }
 
 bool RecordingListDisplayEqual(
-    const std::vector<AppContext::RecordingItem>& left,
-    const std::vector<AppContext::RecordingItem>& right)
+    const std::vector<RecordingsState::RecordingItem>& left,
+    const std::vector<RecordingsState::RecordingItem>& right)
 {
     if (left.size() != right.size()) {
         return false;
@@ -320,24 +320,29 @@ bool RecordingListDisplayEqual(
 
 void RefreshRecordingsList(AppContext* ctx, bool startReconciliation)
 {
-    if (!ctx || !ctx->recordingsList || !ctx->recordingsLabel) {
+    if (!ctx || !ctx->recordings.list || !ctx->recordings.label) {
         return;
     }
 
-    const auto folders = CollectKnownRecordingFolders(ctx);
-    const bool anyFolderAvailable = std::any_of(
-        folders.begin(),
-        folders.end(),
-        [](const auto& folder) { return DirectoryExists(folder.wstring()); });
+    if (startReconciliation && ctx->mainWindow) {
+        BeginLibraryRefresh(ctx);
+        BeginRecordingReconciliation(ctx);
+        return;
+    }
+    // Synchronous model construction is retained for callers without an application window (tests).
+    const auto snapshot = ctx->mainWindow && ctx->recordings.library ? ctx->recordings.library
+        : BuildRecordingLibrarySnapshot(ResolveRecordingsFolderPath(ctx),ctx->services.runRepository);
+    const auto& folders = snapshot->folders;
+    const bool anyFolderAvailable = snapshot->anyFolderAvailable;
     if (!anyFolderAvailable) {
-        if (!ctx->allRecordingItems.empty() || !ctx->recordingItems.empty()) {
-            ctx->allRecordingItems.clear();
-            ctx->recordingItems.clear();
-            ctx->recordingsSelectedIndex = -1;
-            RefreshBeanFileList(ctx->recordingsList);
+        if (!ctx->recordings.allRecordingItems.empty() || !ctx->recordings.recordingItems.empty()) {
+            ctx->recordings.allRecordingItems.clear();
+            ctx->recordings.recordingItems.clear();
+            ctx->recordings.selectedIndex = -1;
+            RefreshBeanFileList(ctx->recordings.list);
             UpdateRecordingInfoPane(ctx, -1);
         }
-        UpdateTransparentStaticText(ctx->recordingsLabel, L"Recordings folder is unavailable.");
+        UpdateTransparentStaticText(ctx->recordings.label, L"Recordings folder is unavailable.");
         if (startReconciliation) {
             BeginRecordingReconciliation(ctx);
         }
@@ -348,9 +353,9 @@ void RefreshRecordingsList(AppContext* ctx, bool startReconciliation)
     // a few hundred recordings previously triggered that many separate queries
     // on every refresh, and refresh happens on tab switches and path edits.
     std::unordered_map<std::string, bean::core::RunRecord> runsByVideoPath;
-    if (ctx->runRepository) {
+    if (ctx->services.runRepository) {
         std::string dbError;
-        for (const auto& run : ctx->runRepository->ListRuns(dbError)) {
+        for (const auto& run : snapshot->runs) {
             runsByVideoPath.emplace(RecordingPathKey(run.videoPath), run);
             for (const auto& alias : run.pathAliases) {
                 runsByVideoPath.emplace(RecordingPathKey(alias), run);
@@ -358,27 +363,12 @@ void RefreshRecordingsList(AppContext* ctx, bool startReconciliation)
         }
     }
 
-    // Reuse metadata for files whose mtime has not changed, so a tab switch
-    // does not rebuild participant rows for every historical recording.
-    std::unordered_map<std::wstring, const AppContext::RecordingItem*> previousByPath;
-    previousByPath.reserve(ctx->allRecordingItems.size());
-    for (const auto& item : ctx->allRecordingItems) {
-        previousByPath.emplace(item.path.wstring(), &item);
-    }
+    std::vector<RecordingsState::RecordingItem> nextItems;
+    for (const auto& file : snapshot->files) {
+        const auto& mediaPath = file.path;
+        const auto writeTime = file.modified;
 
-    std::vector<AppContext::RecordingItem> nextItems;
-    for (const auto& mediaPath : EnumerateRecordingMediaFilesInFolders(folders)) {
-        std::error_code timeEc;
-        const auto modified = std::filesystem::last_write_time(mediaPath, timeEc);
-        const auto writeTime = timeEc ? std::filesystem::file_time_type::clock::now() : modified;
-
-        const auto previousIt = previousByPath.find(mediaPath.wstring());
-        if (previousIt != previousByPath.end() && previousIt->second->modified == writeTime) {
-            nextItems.push_back(*previousIt->second);
-            continue;
-        }
-
-        AppContext::RecordingItem row;
+        RecordingsState::RecordingItem row;
         row.path = mediaPath;
         row.fileName = row.path.filename().wstring();
         row.dungeonName.clear();
@@ -412,15 +402,15 @@ void RefreshRecordingsList(AppContext* ctx, bool startReconciliation)
                 if (_stricmp(run->result.c_str(), "success") == 0
                     || _stricmp(run->result.c_str(), "timed") == 0
                     || _stricmp(run->stopReason.c_str(), "mythic-success") == 0) {
-                    row.outcome = AppContext::RecordingItem::Outcome::Success;
+                    row.outcome = RecordingsState::RecordingItem::Outcome::Success;
                 } else if (_stricmp(run->result.c_str(), "failure") == 0
                     || _stricmp(run->result.c_str(), "depleted") == 0
                     || _stricmp(run->result.c_str(), "overtime") == 0
                     || _stricmp(run->stopReason.c_str(), "mythic-failure") == 0) {
-                    row.outcome = AppContext::RecordingItem::Outcome::Failure;
+                    row.outcome = RecordingsState::RecordingItem::Outcome::Failure;
                 }
                 for (const auto& participant : run->participants) {
-                    AppContext::RecordingItem::ParticipantUi participantUi;
+                    RecordingsState::RecordingItem::ParticipantUi participantUi;
                     participantUi.guid = participant.guid;
                     if (participant.name.has_value()) {
                         participantUi.name = ToWide(*participant.name);
@@ -447,7 +437,7 @@ void RefreshRecordingsList(AppContext* ctx, bool startReconciliation)
         nextItems.push_back(std::move(row));
     }
 
-    ctx->allRecordingItems = std::move(nextItems);
+    ctx->recordings.allRecordingItems = std::move(nextItems);
     BackfillRecordingParticipantsFromKnownGuids(ctx);
     SortRecordingItems(ctx);
     ApplyRecordingFilters(ctx);

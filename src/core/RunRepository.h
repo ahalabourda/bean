@@ -65,6 +65,9 @@ public:
 
     bool UpsertRun(const RunRecord& record, std::string& error);
     bool SetContentHash(const std::filesystem::path& videoPath, const std::string& contentHash, std::string& error);
+    bool SetContentHashIfUnchanged(const std::filesystem::path& videoPath,
+        const std::filesystem::path& hashedFile, const std::string& contentHash,
+        std::uintmax_t size, std::filesystem::file_time_type writeTime, std::string& error);
     bool RelocateRun(
         const std::filesystem::path& oldVideoPath,
         const std::filesystem::path& newVideoPath,
@@ -73,6 +76,7 @@ public:
 
 private:
     bool EnsureInitialized(std::string& error);
+    bool SetContentHashLocked(const std::filesystem::path& videoPath, const std::string& contentHash, std::string& error);
     std::optional<RunRecord> ReadRunByVideoPathLocked(const std::filesystem::path& videoPath, std::string& error);
 
     std::filesystem::path dbPath_;

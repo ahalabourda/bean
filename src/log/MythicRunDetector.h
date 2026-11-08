@@ -44,6 +44,7 @@ class MythicRunDetector {
 public:
     std::optional<MythicEvent> ProcessLine(const std::string& line);
     std::vector<MythicParticipant> GetParticipants() const;
+    bool IsCollectingParticipants() const { return isInRun_ && !participantCollectionComplete_; }
 
 private:
     bool HasResolvedMythicParty() const;

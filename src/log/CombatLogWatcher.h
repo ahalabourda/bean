@@ -43,7 +43,7 @@ public:
 
 private:
     std::filesystem::path FindLatestLogFile() const;
-    void RunLoop(const LineCallback& callback);
+    void RunLoop(const LineCallback& callback, std::filesystem::path initialFile, std::uintmax_t initialOffset);
 
     std::filesystem::path directory_;
     std::atomic<bool> running_{false};
