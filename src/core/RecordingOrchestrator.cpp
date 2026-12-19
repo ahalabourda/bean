@@ -483,7 +483,6 @@ void RecordingOrchestrator::ResetMythicTrackingState()
     observedCombatLogWriteTime_.reset();
     lastObservedWatcherSeekRecoveries_ = 0;
     detector_ = log::MythicRunDetector{};
-    collectingParticipants_ = false;
     lastReceivedLogTick_ = 0;
     lastChallengeMapId_.reset();
     lastKeystoneLevel_.reset();
@@ -740,7 +739,9 @@ void RecordingOrchestrator::HandleCombatLogLine(const std::string &line)
 {
     lastReceivedLogTick_ = std::chrono::steady_clock::now().time_since_epoch().count();
     const bool challenge = line.find("CHALLENGE_MODE_") != std::string::npos;
-    if (shuttingDown_ || (!collectingParticipants_ && !challenge))
+    // Roster events carry a player GUID. Queue them even if the executor
+    // has yet to consume the preceding challenge start.
+    if (shuttingDown_ || (!challenge && line.find("Player-") == std::string::npos))
         return;
     std::scoped_lock queueLock(logQueueMutex_);
     // Preserve transitions; roster enrichment is bounded while OBS warms up.
@@ -812,7 +813,6 @@ void RecordingOrchestrator::ProcessCombatLogLine(const std::string &line)
     const auto participantsBeforeProcessingLine =
         challengeEvent ? detector_.GetParticipants() : std::vector<log::MythicParticipant>{};
     const auto event = detector_.ProcessLine(line);
-    collectingParticipants_ = detector_.IsCollectingParticipants();
     if (activeRecordingMetadata_.has_value())
     {
         // A CHALLENGE_MODE_START can trigger a mythic-restart stop for the previous
@@ -854,7 +854,6 @@ void RecordingOrchestrator::ProcessCombatLogLine(const std::string &line)
             // Failure cleanup resets the previous run. Restore the start that
             // triggered this transition before creating the new session.
             detector_.ProcessLine(line);
-            collectingParticipants_ = detector_.IsCollectingParticipants();
         }
         mythicRunStartedAt_ = std::chrono::steady_clock::now();
         lastChallengeMapId_ = event->challengeMapId;

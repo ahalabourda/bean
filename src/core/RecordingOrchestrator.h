@@ -113,7 +113,6 @@ class RecordingOrchestrator
     std::mutex logQueueMutex_;
     std::deque<std::pair<std::uint64_t, std::string>> logQueue_;
     bool logDrainQueued_ = false;
-    std::atomic<bool> collectingParticipants_{false};
     std::atomic<std::chrono::steady_clock::rep> lastReceivedLogTick_{0};
     mutable std::mutex mutex_;
     std::unique_ptr<obs::IRecorderEngine> engine_;

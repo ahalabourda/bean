@@ -89,6 +89,53 @@ void RecordingTransitions(bool emptyLogs)
         }
 }
 
+void RosterQueuedWithChallengeStart()
+{
+    const auto folder = fixtureRoot / "queued-roster";
+    const auto logs = folder / "_retail_" / "Logs";
+    fs::create_directories(logs);
+    const auto log = logs / "WoWCombatLog-110326_120000.txt";
+    Append(log, "seed");
+
+    auto repository = std::make_shared<bean::core::RunRepository>(folder / "runs.db");
+    std::atomic<bool> monitoring{false};
+    std::atomic<bool> release{false};
+    bean::core::RecordingOrchestrator recording(std::make_unique<bean::obs::MockRecorderEngine>());
+    bean::core::AppSettings settings;
+    settings.outputDirectory = folder / "out";
+    settings.wowInstallDirectory = folder;
+    recording.ApplySettings(settings);
+    recording.SetRunRepository(repository);
+    recording.SetStatusCallback([&](const std::string &status) {
+        if (status == "Monitoring enabled.")
+        {
+            monitoring = true;
+            Wait([&] { return release.load(); });
+        }
+    });
+
+    std::string error;
+    Expect(recording.StartMonitoringAsync(error), "Roster test queues monitoring");
+    Expect(Wait([&] { return monitoring.load(); }), "Watcher starts while the recording executor is held");
+    {
+        std::ofstream batch(log, std::ios::app | std::ios::binary);
+        batch << "CHALLENGE_MODE_START,\"Skyreach\",161,161,12,[1]\n"
+              << "COMBATANT_INFO,Player-1-AAAA,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,268\n"
+              << "SPELL_AURA_APPLIED,Player-1-AAAA,\"Alpha-Area52\",0x511,0x0,Creature-0-0-0-0-1,"
+                 "\"Target\",0x10a48,0x0,373113,\"Bounty: Haste\",0x1,BUFF\n";
+    }
+    // Give the watcher several polling intervals to queue the entire batch.
+    std::this_thread::sleep_for(600ms);
+    release = true;
+    Expect(Wait([&] { return recording.GetState() == bean::core::OrchestratorState::Recording; }),
+           "Queued challenge starts recording");
+    Expect(recording.StopManualRecording(error), "Queued roster session stops");
+    const auto runs = repository->ListRuns(error);
+    Expect(runs.size() == 1 && runs.front().participants.size() == 1 &&
+               runs.front().participants.front().name == "Alpha" && runs.front().participants.front().specId == 268,
+           "Roster entries read before the executor processes the challenge start are persisted");
+}
+
 class BlockingEngine final : public bean::obs::IRecorderEngine
 {
   public:
@@ -476,6 +523,7 @@ int main(int argc, char **)
     {
         RecordingTransitions(false);
         RecordingTransitions(true);
+        RosterQueuedWithChallengeStart();
         RecordingFailureAndCancellation();
         RestartAfterBackendFailure();
         AsyncCommandsAndPreviewGenerations();
