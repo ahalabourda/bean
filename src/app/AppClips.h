@@ -1,29 +1,29 @@
 #pragma once
 
-#include "app/AppContext.h"
-
+#include <windows.h>
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <optional>
 
+struct AppContext;
 struct RecordingLibrarySnapshot;
 
-struct ClipExportCompletePayload {
-    bool success = false;
-    std::wstring message;
-};
+inline constexpr UINT WM_BEAN_CLIPS_EXPORT_READY = WM_APP + 107;
+inline constexpr UINT WM_BEAN_CLIPS_MEDIA_EVENT = WM_APP + 109;
 
-void CloseClipMedia(AppContext* ctx);
 void ApplyClipVideoWindowBounds(AppContext* ctx);
-int QueryClipPositionMs(const AppContext* ctx, int fallback = 0);
 void RefreshClipsPlaybackControls(AppContext* ctx);
-void BeginClipExport(AppContext* ctx, bool precise);
-bool LoadClipFromSelection(AppContext* ctx, bool reportStatus = true);
 void OpenClipSource(AppContext* ctx, const std::filesystem::path& path);
 void RefreshClipsSourceList(AppContext* ctx);
 void ApplyClipsLibrarySnapshot(AppContext* ctx, const RecordingLibrarySnapshot& snapshot);
 bool HandleClipsCommand(HWND hwnd, AppContext* ctx, int controlId);
+void HandleClipsPreviewEvent(AppContext* ctx, DWORD eventCode, std::uint64_t generation);
+void DrainClipExportResults(AppContext* ctx);
+void CancelClipExport(AppContext* ctx);
+void ShutdownClipsPreview(AppContext* ctx);
+void UpdateClipsPlayback(AppContext* ctx);
 void SyncClipTimelineFromPlayback(AppContext* ctx);
-void SetClipsExportStatus(AppContext* ctx, ClipsState::ClipExportStatus status, const std::wstring& text);
 void ClearClipsExportStatus(AppContext* ctx);
 
 std::optional<std::filesystem::path> ResolveFfmpegExecutablePath(AppContext* ctx);

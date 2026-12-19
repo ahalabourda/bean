@@ -1,18 +1,31 @@
 #pragma once
 #include <windows.h>
-#include <commctrl.h>
-#include <array>
-#include <atomic>
-#include <chrono>
+#include <cstdint>
 #include <filesystem>
-#include <functional>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <stop_token>
 #include <string>
-#include <unordered_map>
 #include <vector>
-#include "app/ui/ThemeResources.h"
 #include "app/ClipPreviewEngine.h"
+
+struct ClipExportResult
+{
+    std::uint64_t requestId;
+    bool success;
+    std::wstring message;
+    std::wstring status;
+};
+
+// One export can be active per window. Workers publish the result here and
+// the window message carries only a wakeup.
+struct ClipExportResults
+{
+    std::mutex mutex;
+    std::optional<ClipExportResult> pending;
+    std::stop_source cancellation;
+};
 
 struct ClipsState
 {
@@ -42,7 +55,9 @@ struct ClipsState
         Failure
     };
     ClipExportStatus exportStatus = ClipExportStatus::Idle;
-    std::atomic<bool> exportInProgress{false};
+    std::uint64_t nextExportRequestId = 0;
+    std::optional<std::uint64_t> activeExportRequest;
+    ClipExportResults exportResults;
     std::filesystem::path selectedSourcePath;
     std::filesystem::path loadedPath;
     std::vector<std::filesystem::path> clipSourceItems;

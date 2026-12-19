@@ -120,6 +120,12 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
     if (auto result = HandleAppResult(hwnd, ctx, message, wParam, lParam)) return *result;
 
     switch (message) {
+    case WM_BEAN_CLIPS_EXPORT_READY:
+        DrainClipExportResults(ctx);
+        return 0;
+    case WM_BEAN_CLIPS_MEDIA_EVENT:
+        HandleClipsPreviewEvent(ctx, static_cast<DWORD>(wParam), static_cast<std::uint64_t>(lParam));
+        return 0;
     case WM_CREATE: {
         auto* createStruct = reinterpret_cast<CREATESTRUCTW*>(lParam);
         auto* appCtx = reinterpret_cast<AppContext*>(createStruct->lpCreateParams);
@@ -718,21 +724,13 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
             return 0;
         }
         if (wParam == kLiveStatusTimerId) {
+            DrainClipExportResults(ctx);
             if (ctx && ctx->services.orchestrator) {
                 ctx->services.orchestrator->TickAsync();
             }
             RefreshLiveStatus(ctx);
-            if (ctx
-                && ctx->clips.loaded
-                && ctx->activeTab == AppContext::MainTab::Clips) {
-                if (ctx->clips.previewEngine) {
-                    const bool isRunning = ctx->clips.previewEngine->IsPlaying();
-                    if (ctx->clips.isPlaying != isRunning) {
-                        ctx->clips.isPlaying = isRunning;
-                        RefreshClipsPlaybackControls(ctx);
-                    }
-                }
-                SyncClipTimelineFromPlayback(ctx);
+            if (ctx && ctx->activeTab == AppContext::MainTab::Clips) {
+                UpdateClipsPlayback(ctx);
             }
             return 0;
         }
@@ -741,13 +739,16 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         // Do not veto or prompt for an operating-system shutdown/restart.
         return TRUE;
     case WM_ENDSESSION:
+        if (wParam) {
+            CancelClipExport(ctx);
+        }
         if (wParam && ctx && ctx->services.orchestrator) {
             // Only stop after Windows has confirmed that the session is ending.
             // Stopping during WM_QUERYENDSESSION would lose a recording if the
             // shutdown were subsequently canceled.
             ctx->alwaysOnMonitoring = false;
             ctx->services.orchestrator->SetStatusCallback({});
-                ctx->services.orchestrator->SetEventCallback({});
+            ctx->services.orchestrator->SetEventCallback({});
             std::string stopError;
             ctx->services.orchestrator->StopForShutdown(stopError);
             ctx->services.orchestrator->StopMonitoring();
@@ -769,6 +770,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         if (ctx && ctx->shuttingDown.exchange(true, std::memory_order_acq_rel)) {
             return 0;
         }
+        CancelClipExport(ctx);
         DismissCustomComboPopup();
         KillTimer(hwnd, kFolderAvailabilityTimerId);
         if (ctx) {
@@ -794,13 +796,11 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPara
         }
         JoinAppWorkers(ctx);
         if (ctx) {
-            ctx->clips.exportInProgress.store(false);
             ctx->youtube.busy.store(false);
             ctx->ffmpegProbeInFlight.store(false);
             ctx->folderAvailabilityProbeInFlight.store(false);
         }
-        CloseClipMedia(ctx);
-        if (ctx) ctx->clips.previewEngine.reset();
+        ShutdownClipsPreview(ctx);
         ShutdownTaskbarOverlay(ctx);
         if (ctx && ctx->configuration.configurationTooltip && IsWindow(ctx->configuration.configurationTooltip)) {
             DestroyWindow(ctx->configuration.configurationTooltip);

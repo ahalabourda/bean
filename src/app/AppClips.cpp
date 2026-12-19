@@ -15,10 +15,12 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <memory>
+#include <mfmediaengine.h>
 #include <optional>
 #include <shellapi.h>
 #include <sstream>
@@ -271,23 +273,7 @@ std::wstring BuildClipPositionText(int currentMs, int totalMs)
     return FormatClipTimeMs(currentMs) + L" / " + FormatClipTimeMs(totalMs);
 }
 
-struct FfmpegProcessResult {
-    bool launched = false;
-    DWORD launchError = ERROR_SUCCESS;
-    DWORD exitCode = 1;
-    std::wstring output;
-};
-
-FfmpegProcessResult RunFfmpegProcess(const std::filesystem::path& executablePath, const std::wstring& arguments, AppContext* ctx)
-{
-    const auto process = bean::core::RunProcess(executablePath, arguments, [ctx]() { return ctx->shuttingDown.load(); });
-    FfmpegProcessResult result;
-    result.launched = process.launched; result.launchError = process.launchError;
-    result.exitCode = process.exitCode; result.output = ToWide(process.output);
-    return result;
-}
-
-void SetClipsExportStatus(AppContext* ctx, ClipsState::ClipExportStatus status, const std::wstring& text)
+static void SetClipsExportStatus(AppContext* ctx, ClipsState::ClipExportStatus status, const std::wstring& text)
 {
     if (!ctx) {
         return;
@@ -310,9 +296,6 @@ void ClearClipsExportStatus(AppContext* ctx)
     SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Idle, L"");
 }
 
-void BeginClipExport(AppContext* ctx, bool precise);
-std::optional<std::filesystem::path> ResolveFfmpegExecutablePath(AppContext* ctx);
-
 std::filesystem::path AllocateUniqueClipOutputPath(const std::filesystem::path& desiredPath)
 {
     std::error_code ec;
@@ -333,15 +316,13 @@ std::filesystem::path AllocateUniqueClipOutputPath(const std::filesystem::path& 
     return desiredPath;
 }
 
-int QueryClipPositionMs(const AppContext* ctx, int fallback)
+static int QueryClipPositionMs(const AppContext* ctx, int fallback)
 {
     if (!ctx || !ctx->clips.previewEngine) {
         return fallback;
     }
     return ctx->clips.previewEngine->PositionMilliseconds();
 }
-
-void CloseClipMedia(AppContext* ctx);
 
 void ApplyClipVideoWindowBounds(AppContext* ctx)
 {
@@ -354,7 +335,7 @@ void ApplyClipVideoWindowBounds(AppContext* ctx)
     InvalidateRect(ctx->clips.videoSurface, nullptr, FALSE);
 }
 
-void CloseClipMedia(AppContext* ctx)
+static void CloseClipMedia(AppContext* ctx)
 {
     if (!ctx) {
         return;
@@ -370,6 +351,14 @@ void CloseClipMedia(AppContext* ctx)
     ctx->clips.loadedPath.clear();
     ctx->clips.timelinePosition = 0;
     ctx->clips.timelineScrubbing = false;
+}
+
+void ShutdownClipsPreview(AppContext* ctx)
+{
+    if (ctx) {
+        CloseClipMedia(ctx);
+        ctx->clips.previewEngine.reset();
+    }
 }
 
 void UpdateClipsPositionLabel(AppContext* ctx)
@@ -446,18 +435,95 @@ void RefreshClipsPlaybackControls(AppContext* ctx)
     setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_SET_START), clipControlsEnabled);
     setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_SET_END), clipControlsEnabled);
     const BOOL exportEnabled =
-        (ctx->clips.loaded && ffmpegAvailable && !previewBusy && !ctx->clips.exportInProgress.load()) ? TRUE : FALSE;
+        (ctx->clips.loaded && ffmpegAvailable && !previewBusy && !ctx->clips.activeExportRequest) ? TRUE : FALSE;
     setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_EXPORT), exportEnabled);
     setEnabledIfChanged(GetDlgItem(ctx->clips.panel, IDC_CLIPS_EXPORT_PRECISE), exportEnabled);
     UpdateClipsPositionLabel(ctx);
 }
 
-void BeginClipExport(AppContext* ctx, bool precise)
+namespace
 {
-    if (!ctx) {
+struct ClipExportRequest
+{
+    std::uint64_t id;
+    std::filesystem::path ffmpeg;
+    std::filesystem::path source;
+    std::filesystem::path output;
+    int startSeconds;
+    int durationSeconds;
+    bool precise;
+    int preciseCrf;
+};
+
+ClipExportResult RunClipExport(const ClipExportRequest& request, std::stop_token cancellation)
+{
+    std::wstringstream arguments;
+    arguments << L"-nostdin -y -hide_banner -v error"
+              << L" -ss " << request.startSeconds
+              << L" -i \"" << request.source.wstring() << L"\""
+              << L" -t " << request.durationSeconds;
+    if (request.precise) {
+        arguments << L" -c:v libx264 -crf " << request.preciseCrf << L" -preset veryfast"
+                  << L" -c:a aac -b:a 160k";
+        if (_wcsicmp(request.output.extension().c_str(), L".mp4") == 0) {
+            arguments << L" -movflags +faststart";
+        }
+    } else {
+        arguments << L" -c copy -avoid_negative_ts make_zero";
+    }
+    const auto temporaryPath = request.output.parent_path() /
+        (request.output.stem().wstring() + L".exporting" + request.output.extension().wstring());
+    arguments << L" \"" << temporaryPath.wstring() << L"\"";
+    const auto process = bean::core::RunProcess(request.ffmpeg, arguments.str(),
+        [cancellation] { return cancellation.stop_requested(); });
+
+    std::error_code outputError;
+    if (process.launched && process.exitCode == 0 && !cancellation.stop_requested()) {
+        std::filesystem::rename(temporaryPath, request.output, outputError);
+        if (!outputError) {
+            return {request.id, true, request.precise ? L"Precise export complete!" : L"Fast export complete!",
+                    L"Clip export complete: " + request.output.wstring()};
+        }
+    }
+    std::error_code cleanupError;
+    std::filesystem::remove(temporaryPath, cleanupError);
+    if (!process.launched) {
+        const auto details = L"failed to start (error " + std::to_wstring(process.launchError) + L")";
+        return {request.id, false, L"Export " + details + L".",
+                L"Clip export " + details + L" using " + request.ffmpeg.wstring() + L"."};
+    }
+
+    const auto details = outputError ? L"failed: could not publish the clip file" :
+        L"failed (ffmpeg exit code " + std::to_wstring(process.exitCode) + L")";
+    std::wstring diagnostic = ToWide(process.output);
+    const auto lastCharacter = diagnostic.find_last_not_of(L"\r\n ");
+    diagnostic.resize(lastCharacter == std::wstring::npos ? 0 : lastCharacter + 1);
+    return {request.id, false, L"Export " + details + L".",
+            L"Clip export " + details + L" using " + request.ffmpeg.wstring() +
+                (diagnostic.empty() ? L"." : L"): " + diagnostic)};
+}
+
+void PublishClipExportResult(HWND window, ClipExportResults& results, ClipExportResult result,
+                             std::stop_token cancellation)
+{
+    {
+        std::scoped_lock lock(results.mutex);
+        if (cancellation.stop_requested()) {
+            return;
+        }
+        results.pending = std::move(result);
+    }
+    // The live status timer also drains the slot if the message queue is full.
+    PostMessageW(window, WM_BEAN_CLIPS_EXPORT_READY, 0, 0);
+}
+} // namespace
+
+static void BeginClipExport(AppContext* ctx, bool precise)
+{
+    if (!ctx || !ctx->mainWindow || ctx->clips.exportResults.cancellation.stop_requested()) {
         return;
     }
-    if (ctx->clips.exportInProgress.load()) {
+    if (ctx->clips.activeExportRequest) {
         SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Exporting, L"Exporting...");
         return;
     }
@@ -521,7 +587,10 @@ void BeginClipExport(AppContext* ctx, bool precise)
         }
     }
 
-    ctx->clips.exportInProgress.store(true);
+    auto& clips = ctx->clips;
+    const ClipExportRequest request{++clips.nextExportRequestId, *ffmpegPath, clips.loadedPath, outputPath,
+                                    startSeconds, endSeconds - startSeconds, precise, preciseCrf};
+    clips.activeExportRequest = request.id;
     RefreshClipsPlaybackControls(ctx);
     SetClipsExportStatus(
         ctx,
@@ -531,83 +600,63 @@ void BeginClipExport(AppContext* ctx, bool precise)
         ctx,
         std::wstring(precise ? L"Exporting precise clip to " : L"Exporting fast clip to ")
             + outputPath.filename().wstring() + L"...");
-    const std::filesystem::path inputPath = ctx->clips.loadedPath;
-    const std::filesystem::path ffmpegExe = *ffmpegPath;
-    if (!LaunchAppWorker(ctx, [ctx, ffmpegExe, inputPath, outputPath, startSeconds, endSeconds, precise, preciseCrf]() {
-        const int durationSeconds = endSeconds - startSeconds;
-        std::wstringstream arguments;
-        arguments << L"-nostdin -y -hide_banner -v error"
-                  << L" -ss " << startSeconds
-                  << L" -i \"" << inputPath.wstring() << L"\""
-                  << L" -t " << durationSeconds;
-        if (precise) {
-            // Re-encode so cuts land on exact timestamps instead of nearest keyframes.
-            arguments << L" -c:v libx264 -crf " << preciseCrf << L" -preset veryfast"
-                      << L" -c:a aac -b:a 160k";
-            if (_wcsicmp(outputPath.extension().c_str(), L".mp4") == 0) {
-                arguments << L" -movflags +faststart";
-            }
-        } else {
-            arguments << L" -c copy -avoid_negative_ts make_zero";
-        }
-        const auto temporaryPath = outputPath.parent_path() / (outputPath.stem().wstring() + L".exporting" + outputPath.extension().wstring());
-        arguments << L" \"" << temporaryPath.wstring() << L"\"";
-        const FfmpegProcessResult process = RunFfmpegProcess(ffmpegExe, arguments.str(), ctx);
 
-        if (!process.launched) {
-            auto* payload = new ClipExportCompletePayload();
-            payload->message = std::wstring(L"Export failed to start (error ")
-                + std::to_wstring(process.launchError) + L").";
-            PostOwnedAppMessage(ctx, WM_BEAN_CLIPS_EXPORT_COMPLETE, payload);
-            PostStatus(
-                ctx,
-                std::wstring(L"Clip export failed to start (error ")
-                    + std::to_wstring(process.launchError) + L") using "
-                    + ffmpegExe.wstring() + L".");
-            ctx->clips.exportInProgress.store(false);
-            PostBeanAppMessage(ctx, WM_BEAN_CLIPS_UI_REFRESH);
-            return;
-        }
-
-        std::error_code outputError;
-        if (process.exitCode == 0) std::filesystem::rename(temporaryPath, outputPath, outputError);
-        if (process.exitCode != 0 || outputError) {
-            std::error_code cleanupError;
-            std::filesystem::remove(temporaryPath, cleanupError);
-        }
-        if (process.exitCode == 0 && !outputError) {
-            auto* payload = new ClipExportCompletePayload();
-            payload->success = true;
-            payload->message = precise ? L"Precise export complete!" : L"Fast export complete!";
-            PostOwnedAppMessage(ctx, WM_BEAN_CLIPS_EXPORT_COMPLETE, payload);
-            PostStatus(ctx, std::wstring(L"Clip export complete: ") + outputPath.wstring());
-        } else {
-            auto* payload = new ClipExportCompletePayload();
-            payload->message = outputError ? L"Export failed: could not publish the clip file." : std::wstring(L"Export failed (ffmpeg exit code ")
-                + std::to_wstring(process.exitCode) + L").";
-            PostOwnedAppMessage(ctx, WM_BEAN_CLIPS_EXPORT_COMPLETE, payload);
-            std::wstring diagnostic = process.output;
-            while (!diagnostic.empty() && (diagnostic.back() == L'\r' || diagnostic.back() == L'\n' || diagnostic.back() == L' ')) {
-                diagnostic.pop_back();
+    const auto cancellation = clips.exportResults.cancellation.get_token();
+    // The window joins app workers before destroying its completion slot.
+    if (!LaunchAppWorker(ctx, [window = ctx->mainWindow, &results = clips.exportResults, request, cancellation] {
+            ClipExportResult result{request.id, false, L"Clip export failed.", L"Clip export failed unexpectedly."};
+            try {
+                result = RunClipExport(request, cancellation);
+            } catch (const std::exception& error) {
+                result.status = L"Clip export failed: " + ToWide(error.what());
+            } catch (...) {
+                // The default result still releases the request on the UI thread.
             }
-            PostStatus(
-                ctx,
-                std::wstring(L"Clip export failed (ffmpeg exit code ")
-                    + std::to_wstring(process.exitCode)
-                    + L") using "
-                    + ffmpegExe.wstring()
-                    + (diagnostic.empty() ? L"." : L"): " + diagnostic));
-        }
-        ctx->clips.exportInProgress.store(false);
-        PostBeanAppMessage(ctx, WM_BEAN_CLIPS_UI_REFRESH);
-    })) {
-        ctx->clips.exportInProgress = false;
-        SetClipsExportStatus(ctx,ClipsState::ClipExportStatus::Failure,L"Export queue is full. Please try again.");
+            PublishClipExportResult(window, results, std::move(result), cancellation);
+        })) {
+        clips.activeExportRequest.reset();
+        SetClipsExportStatus(ctx, ClipsState::ClipExportStatus::Failure, L"Export queue is full. Please try again.");
         RefreshClipsPlaybackControls(ctx);
     }
 }
 
-std::optional<std::filesystem::path> GetSelectedClipSourcePath(const AppContext* ctx)
+void DrainClipExportResults(AppContext* ctx)
+{
+    if (!ctx) {
+        return;
+    }
+    auto& clips = ctx->clips;
+    std::optional<ClipExportResult> result;
+    {
+        std::scoped_lock lock(clips.exportResults.mutex);
+        result.swap(clips.exportResults.pending);
+    }
+    if (!result || clips.activeExportRequest != result->requestId) {
+        return;
+    }
+    clips.activeExportRequest.reset();
+    SetClipsExportStatus(ctx, result->success ? ClipsState::ClipExportStatus::Success :
+                                              ClipsState::ClipExportStatus::Failure, result->message);
+    SetStatus(ctx, result->status);
+    RefreshClipsPlaybackControls(ctx);
+    if (result->success) {
+        RefreshClipsSourceList(ctx);
+    }
+}
+
+void CancelClipExport(AppContext* ctx)
+{
+    if (!ctx) {
+        return;
+    }
+    auto& clips = ctx->clips;
+    clips.activeExportRequest.reset();
+    clips.exportResults.cancellation.request_stop();
+    std::scoped_lock lock(clips.exportResults.mutex);
+    clips.exportResults.pending.reset();
+}
+
+static std::optional<std::filesystem::path> GetSelectedClipSourcePath(const AppContext* ctx)
 {
     if (!ctx || !ctx->clips.sourceCombo) {
         return std::nullopt;
@@ -649,7 +698,7 @@ bool IsFfmpegExecutableRunnable(const std::filesystem::path& executablePath, con
     return result.launched && !result.cancelled && !result.timedOut && result.exitCode == 0;
 }
 
-bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
+static bool LoadClipFromSelection(AppContext* ctx)
 {
     if (!ctx || !ctx->clips.sourceCombo) {
         return false;
@@ -674,12 +723,12 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
     if (!std::filesystem::is_regular_file(selectedPath, fileError)) {
         CloseClipMedia(ctx);
         RefreshClipsPlaybackControls(ctx);
-        if (reportStatus) {
-            SetStatus(ctx, L"Selected clip file is unavailable.");
-        }
+        SetStatus(ctx, L"Selected clip file is unavailable.");
         return false;
     }
-    if (ctx->clips.loaded && ctx->clips.loadedPath.lexically_normal() == selectedPath.lexically_normal()) {
+    const bool sameSource = !ctx->clips.loadedPath.empty() &&
+        RecordingPathKey(ctx->clips.loadedPath) == RecordingPathKey(selectedPath);
+    if (ctx->clips.loaded && sameSource) {
         RefreshClipsPlaybackControls(ctx);
         return true;
     }
@@ -688,31 +737,23 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
         ctx->clips.previewEngine = std::make_unique<ClipPreviewEngine>(ctx->mainWindow, ctx->clips.videoSurface);
         const HRESULT initializeHr = ctx->clips.previewEngine->Initialize();
         if (FAILED(initializeHr)) {
-            if (reportStatus) {
-                SetStatus(ctx, L"Could not initialize Media Foundation clip preview (" + FormatHresultHex(initializeHr) + L").");
-            }
+            SetStatus(ctx, L"Could not initialize Media Foundation clip preview (" + FormatHresultHex(initializeHr) + L").");
             RefreshClipsPlaybackControls(ctx);
             return false;
         }
     }
 
-    const bool selectionChanged = ctx->clips.loadedPath.empty()
-        || ctx->clips.loadedPath.lexically_normal() != selectedPath.lexically_normal();
-    if (selectionChanged) {
+    if (!sameSource) {
         CloseClipMedia(ctx);
         ctx->clips.loadedPath = selectedPath;
         const HRESULT openHr = ctx->clips.previewEngine->Open(selectedPath);
         if (FAILED(openHr)) {
             ctx->clips.loadedPath.clear();
-            if (reportStatus) {
-                SetStatus(ctx, L"Could not load clip preview with Media Foundation (" + FormatHresultHex(openHr) + L").");
-            }
+            SetStatus(ctx, L"Could not load clip preview with Media Foundation (" + FormatHresultHex(openHr) + L").");
             RefreshClipsPlaybackControls(ctx);
             return false;
         }
-        if (reportStatus) {
-            SetStatus(ctx, L"Loading clip preview...");
-        }
+        SetStatus(ctx, L"Loading clip preview...");
     }
 
     if (!ctx->clips.previewEngine->IsReady()) {
@@ -750,9 +791,7 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
     }
     ApplyClipVolumePercent(ctx, ctx->clips.volumePercent);
     RefreshClipsPlaybackControls(ctx);
-    if (reportStatus) {
-        SetStatus(ctx, std::wstring(L"Loaded clip: ") + selectedPath.filename().wstring());
-    }
+    SetStatus(ctx, std::wstring(L"Loaded clip: ") + selectedPath.filename().wstring());
     return true;
 }
 
@@ -856,7 +895,7 @@ bool HandleClipsCommand(HWND hwnd, AppContext* ctx, int controlId)
         SetStatus(ctx, L"Clip source list refreshed.");
         break;
     case IDC_CLIPS_SOURCE_COMBO:
-        LoadClipFromSelection(ctx, true);
+        LoadClipFromSelection(ctx);
         break;
     case IDC_CLIPS_PLAY_PAUSE: {
         if (!ctx->clips.loaded || !ctx->clips.previewEngine)
@@ -961,6 +1000,61 @@ bool HandleClipsCommand(HWND hwnd, AppContext* ctx, int controlId)
         return false;
     }
     return true;
+}
+
+void HandleClipsPreviewEvent(AppContext* ctx, DWORD eventCode, std::uint64_t generation)
+{
+    if (!ctx || !ctx->clips.previewEngine || !ctx->clips.previewEngine->HandleEvent(eventCode, generation)) {
+        return;
+    }
+    auto& clips = ctx->clips;
+    switch (eventCode) {
+    case MF_MEDIA_ENGINE_EVENT_CANPLAY:
+    case MF_MEDIA_ENGINE_EVENT_CANPLAYTHROUGH:
+        LoadClipFromSelection(ctx);
+        break;
+    case MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE:
+        if (clips.loaded) {
+            clips.durationMs = clips.previewEngine->DurationMilliseconds();
+            RefreshClipsPlaybackControls(ctx);
+        }
+        break;
+    case MF_MEDIA_ENGINE_EVENT_ERROR:
+        clips.loaded = false;
+        SetStatus(ctx, L"Could not load clip preview with Media Foundation.");
+        RefreshClipsPlaybackControls(ctx);
+        break;
+    case MF_MEDIA_ENGINE_EVENT_PLAY:
+    case MF_MEDIA_ENGINE_EVENT_PLAYING:
+    case MF_MEDIA_ENGINE_EVENT_PAUSE:
+    case MF_MEDIA_ENGINE_EVENT_ENDED:
+    case MF_MEDIA_ENGINE_EVENT_TIMEUPDATE:
+        clips.isPlaying = clips.previewEngine->IsPlaying();
+        if (eventCode == MF_MEDIA_ENGINE_EVENT_PLAYING) {
+            SetStatus(ctx, L"Clip playback active.");
+        } else if (eventCode == MF_MEDIA_ENGINE_EVENT_ENDED) {
+            SetStatus(ctx, L"Clip playback ended.");
+        }
+        InvalidateRect(clips.videoSurface, nullptr, FALSE);
+        RefreshClipsPlaybackControls(ctx);
+        break;
+    }
+}
+
+void UpdateClipsPlayback(AppContext* ctx)
+{
+    if (!ctx || !ctx->clips.loaded) {
+        return;
+    }
+    auto& clips = ctx->clips;
+    if (clips.previewEngine) {
+        const bool isPlaying = clips.previewEngine->IsPlaying();
+        if (clips.isPlaying != isPlaying) {
+            clips.isPlaying = isPlaying;
+            RefreshClipsPlaybackControls(ctx);
+        }
+    }
+    SyncClipTimelineFromPlayback(ctx);
 }
 
 void SyncClipTimelineFromPlayback(AppContext* ctx)

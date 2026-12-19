@@ -1,4 +1,4 @@
-#include "app/AppContext.h"
+#include "app/AppClips.h"
 #include "app/ClipPreviewEngine.h"
 
 #include <audioclient.h>

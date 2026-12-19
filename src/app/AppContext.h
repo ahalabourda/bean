@@ -46,10 +46,7 @@ inline constexpr UINT WM_BEAN_YOUTUBE_UI_REFRESH = WM_APP + 101;
 inline constexpr UINT WM_BEAN_YOUTUBE_AUTH_COMPLETE = WM_APP + 102;
 inline constexpr UINT WM_BEAN_YOUTUBE_UPLOAD_PROGRESS = WM_APP + 103;
 inline constexpr UINT WM_BEAN_YOUTUBE_IDENTITY_RESOLVED = WM_APP + 104;
-inline constexpr UINT WM_BEAN_CLIPS_UI_REFRESH = WM_APP + 105;
-inline constexpr UINT WM_BEAN_CLIPS_EXPORT_COMPLETE = WM_APP + 107;
 inline constexpr UINT WM_BEAN_UPDATE_AVAILABILITY_READY = WM_APP + 108;
-inline constexpr UINT WM_BEAN_CLIPS_MEDIA_EVENT = WM_APP + 109;
 inline constexpr UINT WM_BEAN_FFMPEG_PROBE_COMPLETE = WM_APP + 110;
 inline constexpr UINT WM_BEAN_FILE_LIST_SELECTION = WM_APP + 111;
 inline constexpr UINT WM_BEAN_FILE_LIST_COLUMN_CLICK = WM_APP + 112;
@@ -113,8 +110,9 @@ struct AppContext
 {
     // Thread ownership (f9):
     // - UI thread owns HWND fields, settings edits, and list/combo state.
-    // - Background workers started via LaunchAppWorker may only touch atomics
-    //   and must PostMessage results; JoinAppWorkers runs in WM_DESTROY.
+    // - Background workers take snapshots of UI inputs and publish results
+    //   through messages or synchronized completion slots. WM_DESTROY joins
+    //   workers before the UI state is destroyed.
     // - Orchestrator / combat-log / trim workers are owned by bean_core and
     //   never hold raw AppContext pointers.
 

@@ -17,6 +17,8 @@
 #include <chrono>
 #include <fstream>
 #include <iostream>
+#include <shellapi.h>
+#include <string_view>
 #include <thread>
 
 using namespace std::chrono_literals;
@@ -554,6 +556,72 @@ void ClipSelectionSurvivesLibraryRefresh()
     DestroyWindow(parent);
 }
 
+void ClipExportResultsReturnToUi(const fs::path& executable)
+{
+    const auto folder = fixtureRoot / "clip-export";
+    fs::create_directories(folder);
+    const auto instance = GetModuleHandleW(nullptr);
+    const HWND parent = CreateWindowW(L"STATIC", L"", WS_OVERLAPPED, 0, 0, 100, 100,
+                                     nullptr, nullptr, instance, nullptr);
+    AppContext context;
+    context.mainWindow = parent;
+    context.services.settings.outputDirectory = folder;
+    context.ffmpegExecutablePath = executable;
+    context.clips.startEdit = CreateWindowW(L"EDIT", L"00:01", WS_CHILD,
+                                           0, 0, 100, 20, parent, nullptr, instance, nullptr);
+    context.clips.endEdit = CreateWindowW(L"EDIT", L"00:02", WS_CHILD,
+                                         0, 20, 100, 20, parent, nullptr, instance, nullptr);
+    context.statusText = CreateWindowW(L"EDIT", L"", WS_CHILD | ES_MULTILINE,
+                                       0, 40, 100, 40, parent, nullptr, instance, nullptr);
+    Expect(parent && context.clips.startEdit && context.clips.endEdit && context.statusText,
+           "Clip export fixture creates its controls");
+
+    const auto startExport = [&](const wchar_t* filename) {
+        context.clips.loaded = true;
+        context.clips.loadedPath = folder / filename;
+        std::ofstream(context.clips.loadedPath) << "source";
+        Expect(HandleClipsCommand(parent, &context, IDC_CLIPS_EXPORT), "Clip command routes to the feature");
+        Expect(context.clips.activeExportRequest.has_value(), "Clip export is active until the UI handles its result");
+    };
+    const auto waitForWakeup = [&] {
+        MSG message{};
+        const bool arrived = Wait([&] {
+            return PeekMessageW(&message, parent, WM_BEAN_CLIPS_EXPORT_READY, WM_BEAN_CLIPS_EXPORT_READY, PM_REMOVE);
+        });
+        Expect(arrived && message.wParam == 0 && message.lParam == 0, "Clip export posts a payload-free wakeup");
+    };
+
+    startExport(L"recording.mp4");
+    waitForWakeup();
+    Expect(context.clips.activeExportRequest.has_value(), "Worker publication leaves the busy state to the UI");
+    DrainClipExportResults(&context);
+    Expect(!context.clips.activeExportRequest &&
+               context.clips.exportStatus == ClipsState::ClipExportStatus::Success &&
+               fs::exists(folder / "Clips" / "recording_clip_1_2.mp4"),
+           "Successful result publishes the file and clears the busy state");
+
+    startExport(L"failing.mp4");
+    waitForWakeup();
+    // The timer can drain the stored result even if the window never handles the wakeup.
+    DrainClipExportResults(&context);
+    Expect(!context.clips.activeExportRequest &&
+               context.clips.exportStatus == ClipsState::ClipExportStatus::Failure &&
+               !fs::exists(folder / "Clips" / "failing_clip_1_2.exporting.mp4") &&
+               !fs::exists(folder / "Clips" / "failing_clip_1_2.mp4"),
+           "Failed export clears the busy state and removes its temporary file");
+
+    startExport(L"waiting.mp4");
+    const auto temporary = folder / "Clips" / "waiting_clip_1_2.exporting.mp4";
+    Expect(Wait([&] { return fs::exists(temporary); }), "Blocked export starts writing its temporary file");
+    CancelClipExport(&context);
+    JoinAppWorkers(&context);
+    DrainClipExportResults(&context);
+    Expect(!context.clips.activeExportRequest && !context.clips.exportResults.pending &&
+               !fs::exists(temporary) && !fs::exists(folder / "Clips" / "waiting_clip_1_2.mp4"),
+           "Closing cancels the worker and discards the completion without publishing the file");
+    DestroyWindow(parent);
+}
+
 void JsonAndCancellation(const fs::path &executable)
 {
     Expect(bean::util::ReadJsonString(R"({"title":"caf\u00e9"})", "title") == "caf\xc3\xa9",
@@ -578,8 +646,22 @@ void JsonAndCancellation(const fs::path &executable)
     Expect(done == 60, "Executor drains admitted work");
 }
 
-int main(int argc, char **)
+int main(int argc, char **argv)
 {
+    if (argc > 1 && std::string_view(argv[1]) == "-nostdin")
+    {
+        int argumentCount = 0;
+        const auto arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
+        if (!arguments || argumentCount < 2)
+            return 1;
+        const fs::path output(arguments[argumentCount - 1]);
+        LocalFree(arguments);
+        std::ofstream(output) << "test export";
+        const auto filename = output.filename().wstring();
+        if (filename.starts_with(L"waiting_"))
+            Sleep(30000);
+        return filename.starts_with(L"failing_") ? 1 : 0;
+    }
     if (argc > 1)
     {
         Sleep(30000);
@@ -600,6 +682,7 @@ int main(int argc, char **)
         ClipSelectionSurvivesLibraryRefresh();
         wchar_t executable[32768]{};
         GetModuleFileNameW(nullptr, executable, 32768);
+        ClipExportResultsReturnToUi(executable);
         JsonAndCancellation(executable);
     }
     catch (const std::exception &error)

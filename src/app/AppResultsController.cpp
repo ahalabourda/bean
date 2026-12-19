@@ -45,7 +45,6 @@
 #include <commctrl.h>
 #include <dwmapi.h>
 #include <gdiplus.h>
-#include <mfmediaengine.h>
 #include <shellapi.h>
 #include <shlobj.h>
 #include <shobjidl.h>
@@ -186,9 +185,6 @@ void DiscardQueuedAppMessages(HWND targetWindow)
         case WM_BEAN_YOUTUBE_IDENTITY_RESOLVED:
             delete reinterpret_cast<YouTubeIdentityResolvedPayload *>(message.lParam);
             break;
-        case WM_BEAN_CLIPS_EXPORT_COMPLETE:
-            delete reinterpret_cast<ClipExportCompletePayload *>(message.lParam);
-            break;
         case WM_BEAN_UPDATE_AVAILABILITY_READY:
             delete reinterpret_cast<UpdateAvailabilityPayload *>(message.lParam);
             break;
@@ -227,15 +223,13 @@ std::optional<LRESULT> HandleAppResult(HWND hwnd, AppContext *ctx, UINT message,
         if (ctx)
         {
             const auto event = static_cast<bean::core::RecordingEvent>(wParam);
-            if (event == bean::core::RecordingEvent::MediaChanged)
+            if (event == bean::core::RecordingEvent::MediaChanged || event == bean::core::RecordingEvent::ClipCreated)
                 BeginLibraryRefresh(ctx);
             if (event == bean::core::RecordingEvent::Started)
                 ctx->autoRecordFailed = false;
             if (event == bean::core::RecordingEvent::AutoStartFailed ||
                 event == bean::core::RecordingEvent::BackendFailed)
                 ctx->autoRecordFailed = true;
-            if (event == bean::core::RecordingEvent::ClipCreated)
-                PostBeanAppMessage(ctx, WM_BEAN_CLIPS_UI_REFRESH);
             RefreshLiveStatus(ctx);
         }
         return 0;
@@ -259,63 +253,6 @@ std::optional<LRESULT> HandleAppResult(HWND hwnd, AppContext *ctx, UINT message,
             }
         }
         return 0;
-    case WM_BEAN_CLIPS_UI_REFRESH:
-        if (ctx)
-        {
-            RefreshClipsPlaybackControls(ctx);
-            RefreshClipsSourceList(ctx);
-        }
-        return 0;
-    case WM_BEAN_CLIPS_MEDIA_EVENT:
-        if (ctx && ctx->clips.previewEngine)
-        {
-            const DWORD eventCode = static_cast<DWORD>(wParam);
-            if (!ctx->clips.previewEngine->HandleEvent(eventCode, static_cast<std::uint64_t>(lParam)))
-                return 0;
-            if (eventCode == MF_MEDIA_ENGINE_EVENT_CANPLAY || eventCode == MF_MEDIA_ENGINE_EVENT_CANPLAYTHROUGH)
-            {
-                LoadClipFromSelection(ctx, true);
-            }
-            else if (eventCode == MF_MEDIA_ENGINE_EVENT_DURATIONCHANGE && ctx->clips.loaded)
-            {
-                ctx->clips.durationMs = ctx->clips.previewEngine->DurationMilliseconds();
-                RefreshClipsPlaybackControls(ctx);
-            }
-            else if (eventCode == MF_MEDIA_ENGINE_EVENT_ERROR)
-            {
-                ctx->clips.loaded = false;
-                SetStatus(ctx, L"Could not load clip preview with Media Foundation.");
-                RefreshClipsPlaybackControls(ctx);
-            }
-            else if (eventCode == MF_MEDIA_ENGINE_EVENT_PLAY || eventCode == MF_MEDIA_ENGINE_EVENT_PLAYING ||
-                     eventCode == MF_MEDIA_ENGINE_EVENT_PAUSE || eventCode == MF_MEDIA_ENGINE_EVENT_ENDED ||
-                     eventCode == MF_MEDIA_ENGINE_EVENT_TIMEUPDATE)
-            {
-                ctx->clips.isPlaying = ctx->clips.previewEngine->IsPlaying();
-                if (eventCode == MF_MEDIA_ENGINE_EVENT_PLAYING)
-                {
-                    SetStatus(ctx, L"Clip playback active.");
-                }
-                else if (eventCode == MF_MEDIA_ENGINE_EVENT_ENDED)
-                {
-                    SetStatus(ctx, L"Clip playback ended.");
-                }
-                InvalidateRect(ctx->clips.videoSurface, nullptr, FALSE);
-                RefreshClipsPlaybackControls(ctx);
-            }
-        }
-        return 0;
-    case WM_BEAN_CLIPS_EXPORT_COMPLETE: {
-        auto *payload = reinterpret_cast<ClipExportCompletePayload *>(lParam);
-        if (ctx && payload)
-        {
-            SetClipsExportStatus(
-                ctx, payload->success ? ClipsState::ClipExportStatus::Success : ClipsState::ClipExportStatus::Failure,
-                payload->message);
-        }
-        delete payload;
-        return 0;
-    }
     case WM_BEAN_YOUTUBE_AUTH_COMPLETE: {
         auto *payload = reinterpret_cast<YouTubeAuthCompletionPayload *>(lParam);
         if (ctx && payload)
