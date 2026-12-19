@@ -685,6 +685,22 @@ bool DetectDiscordAudioCaptureBinding(AudioCaptureBinding& outBinding)
     return DetectAudioCaptureBindingByExecutableName(L"discord.exe", outBinding);
 }
 
+std::string EncodeObsWindowSelectorField(const std::string& field)
+{
+    std::string encoded;
+    encoded.reserve(field.size());
+    for (const char ch : field) {
+        if (ch == ':') {
+            encoded += "#3A";
+        } else if (ch == '#') {
+            encoded += "#22";
+        } else {
+            encoded += ch;
+        }
+    }
+    return encoded;
+}
+
 std::string BuildObsWasapiProcessWindowSetting(
     const AudioCaptureBinding& binding,
     const std::string& fallbackTitle,
@@ -699,9 +715,11 @@ std::string BuildObsWasapiProcessWindowSetting(
         exeName = fallbackExeName;
     }
 
-    std::string title = binding.windowTitle.empty() ? fallbackTitle : binding.windowTitle;
-    std::string className = binding.windowClass.empty() ? fallbackClassName : binding.windowClass;
-    return title + ":" + className + ":" + exeName;
+    const std::string& title = binding.windowTitle.empty() ? fallbackTitle : binding.windowTitle;
+    const std::string& className = binding.windowClass.empty() ? fallbackClassName : binding.windowClass;
+    // OBS splits on colons before decoding fields, including classes like Zed::Window.
+    return EncodeObsWindowSelectorField(title) + ":" + EncodeObsWindowSelectorField(className)
+        + ":" + EncodeObsWindowSelectorField(exeName);
 }
 
 std::filesystem::path GetCurrentProcessDirectory()
