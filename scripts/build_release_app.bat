@@ -146,7 +146,7 @@ exit /b 0
 
 :download_ffmpeg
 set "FFMPEG_URL=%BEAN_FFMPEG_URL%"
-if not defined FFMPEG_URL set "FFMPEG_URL=https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-8.1.2-essentials_build.zip"
+if not defined FFMPEG_URL set "FFMPEG_URL=https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip"
 set "FFMPEG_SHA256_URL=%BEAN_FFMPEG_SHA256_URL%"
 set "FFMPEG_SHA256_EXPECTED=%BEAN_FFMPEG_SHA256%"
 if not defined FFMPEG_SHA256_EXPECTED if not defined FFMPEG_SHA256_URL if defined BEAN_FFMPEG_URL (

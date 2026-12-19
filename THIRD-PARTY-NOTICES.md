@@ -12,7 +12,7 @@ The bundled FFmpeg binaries are static GPLv3 builds. FFmpeg source code is
 available from the [FFmpeg source repository](https://github.com/FFmpeg/FFmpeg).
 The corresponding Windows build package is available at:
 
-<https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-8.1.2-essentials_build.zip>
+<https://github.com/GyanD/codexffmpeg/releases/download/8.1.2/ffmpeg-8.1.2-essentials_build.zip>
 
 FFmpeg licensing information is available at
 <https://www.ffmpeg.org/legal.html>.
