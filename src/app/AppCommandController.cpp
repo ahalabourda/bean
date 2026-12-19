@@ -106,42 +106,9 @@ void OpenRecordingInClipmaker(AppContext *ctx, int recordingIndex)
         return;
     }
 
-    const auto requestedPath =
-        ctx->recordings.recordingItems[static_cast<size_t>(recordingIndex)].path.lexically_normal();
+    const auto requestedPath = ctx->recordings.recordingItems[static_cast<size_t>(recordingIndex)].path;
     SetActiveTab(ctx, AppContext::MainTab::Clips);
-    if (!ctx->clips.sourceCombo)
-    {
-        return;
-    }
-
-    int matchingSourceIndex = -1;
-    for (size_t index = 0; index < ctx->clips.clipSourceItems.size(); ++index)
-    {
-        if (ctx->clips.clipSourceItems[index].lexically_normal() == requestedPath)
-        {
-            matchingSourceIndex = static_cast<int>(index);
-            break;
-        }
-    }
-    if (matchingSourceIndex < 0)
-    {
-        std::error_code pathEc;
-        if (std::filesystem::exists(requestedPath, pathEc) && !pathEc)
-        {
-            ctx->clips.clipSourceItems.push_back(requestedPath);
-            const auto displayName = requestedPath.filename().wstring();
-            SendMessageW(ctx->clips.sourceCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(displayName.c_str()));
-            matchingSourceIndex = static_cast<int>(ctx->clips.clipSourceItems.size() - 1);
-        }
-    }
-    if (matchingSourceIndex < 0)
-    {
-        SetStatus(ctx, L"Selected recording is unavailable in Clipmaker.");
-        return;
-    }
-
-    SendMessageW(ctx->clips.sourceCombo, CB_SETCURSEL, static_cast<WPARAM>(matchingSourceIndex), 0);
-    LoadClipFromSelection(ctx, true);
+    OpenClipSource(ctx, requestedPath);
 }
 
 void HandleCommand(HWND hwnd, AppContext *ctx, int controlId)
@@ -160,6 +127,12 @@ void HandleCommand(HWND hwnd, AppContext *ctx, int controlId)
         RefreshLiveStatus(ctx);
         return;
     }
+    if (HandleClipsCommand(hwnd, ctx, controlId))
+    {
+        RefreshLiveStatus(ctx);
+        return;
+    }
+
     switch (controlId)
     {
     case IDC_TAB_STATUS:
@@ -304,112 +277,6 @@ void HandleCommand(HWND hwnd, AppContext *ctx, int controlId)
     case IDC_YOUTUBE_MEDIA_LIST:
         UpdateYouTubeMediaSelection(ctx);
         break;
-    case IDC_CLIPS_REFRESH:
-        RefreshClipsSourceList(ctx);
-        SetStatus(ctx, L"Clip source list refreshed.");
-        break;
-    case IDC_CLIPS_SOURCE_COMBO:
-        LoadClipFromSelection(ctx, true);
-        break;
-    case IDC_CLIPS_PLAY_PAUSE: {
-        if (!ctx->clips.loaded || !ctx->clips.previewEngine)
-        {
-            break;
-        }
-        if (ctx->clips.isPlaying)
-        {
-            const HRESULT pauseHr = ctx->clips.previewEngine->Pause();
-            if (SUCCEEDED(pauseHr))
-            {
-                ctx->clips.isPlaying = false;
-                SetStatus(ctx, L"Clip pause requested (position-ms=" +
-                                   std::to_wstring(ctx->clips.previewEngine->PositionMilliseconds()) + L").");
-            }
-            else
-            {
-                SetStatus(ctx, L"Clip pause failed (" + FormatHresultHex(pauseHr) + L").");
-            }
-        }
-        else
-        {
-            const HRESULT playHr = ctx->clips.previewEngine->Play();
-            if (SUCCEEDED(playHr))
-            {
-                ctx->clips.isPlaying = true;
-                SetStatus(ctx, std::wstring(L"Clip play requested (playing=") +
-                                   (ctx->clips.previewEngine->IsPlaying() ? L"yes" : L"no") + L", position-ms=" +
-                                   std::to_wstring(ctx->clips.previewEngine->PositionMilliseconds()) + L").");
-            }
-            else
-            {
-                SetStatus(ctx, L"Clip play failed (" + FormatHresultHex(playHr) + L").");
-            }
-        }
-        RefreshClipsPlaybackControls(ctx);
-        break;
-    }
-    case IDC_CLIPS_SET_START: {
-        if (!ctx->clips.loaded)
-        {
-            break;
-        }
-        const int currentSeconds = QueryClipPositionMs(ctx, 0) / 1000;
-        if (ctx->clips.startEdit)
-        {
-            SetWindowTextW(ctx->clips.startEdit, FormatElapsed(std::chrono::seconds(currentSeconds)).c_str());
-        }
-        if (ctx->clips.timeline)
-        {
-            InvalidateControlAndParentRegion(ctx->clips.timeline);
-        }
-        break;
-    }
-    case IDC_CLIPS_SET_END: {
-        if (!ctx->clips.loaded)
-        {
-            break;
-        }
-        const int currentSeconds = QueryClipPositionMs(ctx, 0) / 1000;
-        if (ctx->clips.endEdit)
-        {
-            SetWindowTextW(ctx->clips.endEdit, FormatElapsed(std::chrono::seconds(currentSeconds)).c_str());
-        }
-        if (ctx->clips.timeline)
-        {
-            InvalidateControlAndParentRegion(ctx->clips.timeline);
-        }
-        break;
-    }
-    case IDC_CLIPS_EXPORT: {
-        BeginClipExport(ctx, false);
-        break;
-    }
-    case IDC_CLIPS_EXPORT_PRECISE: {
-        BeginClipExport(ctx, true);
-        break;
-    }
-    case IDC_CLIPS_OPEN_FOLDER: {
-        const auto clipsFolder = ResolveClipsOutputFolderPath(ctx);
-        if (clipsFolder.empty())
-        {
-            SetStatus(ctx, L"Clips folder is unavailable.");
-            break;
-        }
-        std::error_code ec;
-        std::filesystem::create_directories(clipsFolder, ec);
-        if (ec)
-        {
-            SetStatus(ctx, std::wstring(L"Could not open Clips folder: ") + ToWide(ec.message()));
-            break;
-        }
-        const auto result = reinterpret_cast<intptr_t>(
-            ShellExecuteW(hwnd, L"open", clipsFolder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL));
-        if (result <= 32)
-        {
-            SetStatus(ctx, L"Failed to open Clips folder.");
-        }
-        break;
-    }
     case IDC_RECORDINGS_OPEN_FOLDER: {
         std::wstring folder = GetWindowTextString(ctx->configuration.outputEdit);
         if (folder.empty())

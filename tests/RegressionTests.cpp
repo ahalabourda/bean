@@ -2,6 +2,8 @@
 #include "app/AppDraw.h"
 #include "app/AppRecordings.h"
 #include "app/AppChatPrivacy.h"
+#include "app/AppClips.h"
+#include "app/AppLibraryController.h"
 #include "app/AppLiveStatus.h"
 #include "app/ClipPreviewEngine.h"
 #include <mfmediaengine.h>
@@ -506,6 +508,52 @@ void WidgetAndMetadataContracts()
     DestroyWindow(parent);
 }
 
+void ClipSelectionSurvivesLibraryRefresh()
+{
+    const auto root = fixtureRoot / "clip-selection";
+    const auto current = root / "current" / "recording.mp4";
+    const auto archived = root / "archive" / current.filename();
+    fs::create_directories(current.parent_path());
+    fs::create_directories(archived.parent_path());
+    std::ofstream(current) << "current";
+    std::ofstream(archived) << "archived";
+
+    const auto instance = GetModuleHandleW(nullptr);
+    const HWND parent = CreateWindowW(L"STATIC", L"", WS_OVERLAPPED, 0, 0, 100, 100,
+                                     nullptr, nullptr, instance, nullptr);
+    AppContext context;
+    context.mainWindow = parent;
+    context.activeTab = AppContext::MainTab::Clips;
+    context.services.settings.outputDirectory = current.parent_path();
+    context.clips.sourceCombo = CreateWindowW(L"COMBOBOX", L"", WS_CHILD | CBS_DROPDOWNLIST,
+                                               0, 0, 100, 100, parent, nullptr, instance, nullptr);
+    context.statusText = CreateWindowW(L"EDIT", L"", WS_CHILD | ES_MULTILINE,
+                                       0, 0, 100, 100, parent, nullptr, instance, nullptr);
+    Expect(parent && context.clips.sourceCombo && context.statusText, "Clip selection fixture creates its controls");
+
+    // Exercise source selection and refresh without starting a real preview.
+    context.clips.loaded = true;
+    context.clips.loadedPath = archived;
+    OpenClipSource(&context, archived);
+    auto snapshot = std::make_shared<RecordingLibrarySnapshot>();
+    snapshot->files = {{current, {}}, {archived, {}}};
+    ApplyLibrarySnapshot(&context, snapshot);
+    Expect(context.clips.clipSourceItems == std::vector<fs::path>{current, archived} &&
+               SendMessageW(context.clips.sourceCombo, CB_GETCURSEL, 0, 0) == 1 &&
+               context.clips.loadedPath == archived && context.clips.selectedSourcePath == archived,
+           "Refresh retains the archived selection by path even with a duplicate filename");
+
+    fs::remove(archived);
+    ApplyLibrarySnapshot(&context, snapshot);
+    Expect(context.clips.clipSourceItems == std::vector<fs::path>{current} &&
+               SendMessageW(context.clips.sourceCombo, CB_GETCURSEL, 0, 0) == CB_ERR &&
+               !context.clips.loaded && context.clips.loadedPath.empty() &&
+               !context.statusLines.empty() &&
+               context.statusLines.back().find(L"Selected clip file is unavailable.") != std::wstring::npos,
+           "A deleted selection is reported without substituting another source");
+    DestroyWindow(parent);
+}
+
 void JsonAndCancellation(const fs::path &executable)
 {
     Expect(bean::util::ReadJsonString(R"({"title":"caf\u00e9"})", "title") == "caf\xc3\xa9",
@@ -549,6 +597,7 @@ int main(int argc, char **)
         LegacyPathMigration();
         UnicodeAndRecovery();
         WidgetAndMetadataContracts();
+        ClipSelectionSurvivesLibraryRefresh();
         wchar_t executable[32768]{};
         GetModuleFileNameW(nullptr, executable, 32768);
         JsonAndCancellation(executable);

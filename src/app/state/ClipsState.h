@@ -43,6 +43,7 @@ struct ClipsState
     };
     ClipExportStatus exportStatus = ClipExportStatus::Idle;
     std::atomic<bool> exportInProgress{false};
+    std::filesystem::path selectedSourcePath;
     std::filesystem::path loadedPath;
     std::vector<std::filesystem::path> clipSourceItems;
     int durationMs = 0;

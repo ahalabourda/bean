@@ -20,6 +20,7 @@
 #include <iomanip>
 #include <memory>
 #include <optional>
+#include <shellapi.h>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -653,8 +654,8 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
     if (!ctx || !ctx->clips.sourceCombo) {
         return false;
     }
-    const int selected = static_cast<int>(SendMessageW(ctx->clips.sourceCombo, CB_GETCURSEL, 0, 0));
-    if (selected < 0 || static_cast<size_t>(selected) >= ctx->clips.clipSourceItems.size()) {
+    const auto selection = GetSelectedClipSourcePath(ctx);
+    if (!selection) {
         CloseClipMedia(ctx);
         ctx->clips.timelinePosition = 0;
         if (ctx->clips.startEdit) {
@@ -667,8 +668,10 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
         return false;
     }
 
-    const auto selectedPath = ctx->clips.clipSourceItems[static_cast<size_t>(selected)];
-    if (!std::filesystem::exists(selectedPath)) {
+    const auto& selectedPath = *selection;
+    ctx->clips.selectedSourcePath = selectedPath;
+    std::error_code fileError;
+    if (!std::filesystem::is_regular_file(selectedPath, fileError)) {
         CloseClipMedia(ctx);
         RefreshClipsPlaybackControls(ctx);
         if (reportStatus) {
@@ -753,82 +756,211 @@ bool LoadClipFromSelection(AppContext* ctx, bool reportStatus)
     return true;
 }
 
-bool ClipSourceListsEqual(
-    const std::vector<std::filesystem::path>& current,
-    const std::vector<std::filesystem::path>& next)
+namespace
 {
-    if (current.size() != next.size()) {
-        return false;
-    }
-    for (size_t index = 0; index < current.size(); ++index) {
-        if (current[index].lexically_normal() != next[index].lexically_normal()) {
-            return false;
-        }
-    }
-    return true;
+auto FindClipSource(const std::vector<std::filesystem::path>& files, const std::filesystem::path& path)
+{
+    const auto key = RecordingPathKey(path);
+    return std::ranges::find_if(files, [&key](const auto& file) { return RecordingPathKey(file) == key; });
 }
 
-void RefreshClipsSourceList(AppContext* ctx, bool refresh)
+void SetClipSources(AppContext* ctx, std::vector<std::filesystem::path> files)
+{
+    auto& clips = ctx->clips;
+    const auto previousSelection = GetSelectedClipSourcePath(ctx);
+    int selectionIndex = -1;
+    if (!clips.selectedSourcePath.empty()) {
+        const auto selected = FindClipSource(files, clips.selectedSourcePath);
+        std::error_code error;
+        if (std::filesystem::is_regular_file(clips.selectedSourcePath, error)) {
+            if (selected == files.end()) {
+                selectionIndex = static_cast<int>(files.size());
+                files.push_back(clips.selectedSourcePath);
+            } else {
+                selectionIndex = static_cast<int>(selected - files.begin());
+            }
+        } else if (selected != files.end()) {
+            files.erase(selected);
+        }
+    } else if (!files.empty()) {
+        selectionIndex = 0;
+    }
+
+    if (clips.clipSourceItems != files) {
+        SendMessageW(clips.sourceCombo, CB_RESETCONTENT, 0, 0);
+        clips.clipSourceItems = std::move(files);
+        for (const auto& file : clips.clipSourceItems) {
+            const auto display = file.filename().wstring();
+            SendMessageW(clips.sourceCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(display.c_str()));
+        }
+    }
+    if (SendMessageW(clips.sourceCombo, CB_GETCURSEL, 0, 0) != selectionIndex) {
+        SendMessageW(clips.sourceCombo, CB_SETCURSEL, static_cast<WPARAM>(selectionIndex), 0);
+    }
+    if (selectionIndex >= 0 || previousSelection || !clips.loadedPath.empty() || clips.durationMs != 0) {
+        LoadClipFromSelection(ctx);
+        if (selectionIndex < 0 && !clips.selectedSourcePath.empty()) {
+            SetStatus(ctx, L"Selected clip file is unavailable.");
+        }
+    }
+}
+} // namespace
+
+void OpenClipSource(AppContext* ctx, const std::filesystem::path& path)
 {
     if (!ctx || !ctx->clips.sourceCombo) {
         return;
     }
-
-    if (ctx->mainWindow && refresh) { BeginLibraryRefresh(ctx); return; }
-    const auto folderPath = ResolveRecordingsFolderPath(ctx);
-    std::vector<std::filesystem::path> files;
-    if (ctx->recordings.library) {
-        for (const auto& file : ctx->recordings.library->files)
-            if (RecordingPathKey(file.path.parent_path()) == RecordingPathKey(folderPath)) files.push_back(file.path);
-    } else if (!ctx->mainWindow) files = EnumerateRecordingMediaFiles(folderPath);
-    const bool sourceListChanged = !ClipSourceListsEqual(ctx->clips.clipSourceItems, files);
-    const std::wstring existingSelection = GetWindowTextString(ctx->clips.sourceCombo);
-    if (sourceListChanged) {
-        ctx->clips.clipSourceItems.clear();
-        SendMessageW(ctx->clips.sourceCombo, CB_RESETCONTENT, 0, 0);
-        ctx->clips.clipSourceItems = files;
-        for (const auto& file : files) {
-            const auto display = file.filename().wstring();
-            SendMessageW(ctx->clips.sourceCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(display.c_str()));
-        }
+    std::error_code error;
+    if (!std::filesystem::is_regular_file(path, error)) {
+        SetStatus(ctx, L"Selected recording is unavailable in Clipmaker.");
+        return;
     }
-    int restoreSelectionIndex = -1;
-    for (size_t i = 0; i < files.size(); ++i) {
-        const auto display = files[i].filename().wstring();
-        if (_wcsicmp(existingSelection.c_str(), display.c_str()) == 0) {
-            restoreSelectionIndex = static_cast<int>(i);
-        }
-    }
+    ctx->clips.selectedSourcePath = path.lexically_normal();
+    SetClipSources(ctx, ctx->clips.clipSourceItems);
+}
 
-    if (!files.empty()) {
-        if (restoreSelectionIndex < 0) {
-            restoreSelectionIndex = 0;
-        }
-        const int currentSelection = static_cast<int>(SendMessageW(
-            ctx->clips.sourceCombo,
-            CB_GETCURSEL,
-            0,
-            0));
-        if (currentSelection != restoreSelectionIndex) {
-            SendMessageW(ctx->clips.sourceCombo, CB_SETCURSEL, static_cast<WPARAM>(restoreSelectionIndex), 0);
-        }
-        const auto selectedPath = files[static_cast<size_t>(restoreSelectionIndex)];
-        bool alreadyLoadedSelection = false;
-        if (ctx->clips.loaded && !ctx->clips.loadedPath.empty()) {
-            alreadyLoadedSelection = (ctx->clips.loadedPath.lexically_normal() == selectedPath.lexically_normal());
-        }
-        if (!alreadyLoadedSelection) {
-            LoadClipFromSelection(ctx, true);
-        } else {
-            UpdateClipsPositionLabel(ctx);
-            RefreshClipsPlaybackControls(ctx);
-        }
+void RefreshClipsSourceList(AppContext* ctx)
+{
+    if (!ctx || !ctx->clips.sourceCombo) {
+        return;
+    }
+    if (ctx->mainWindow) {
+        BeginLibraryRefresh(ctx);
     } else {
-        if (ctx->clips.loaded || !ctx->clips.loadedPath.empty() || ctx->clips.durationMs != 0) {
-            CloseClipMedia(ctx);
-            RefreshClipsPlaybackControls(ctx);
+        SetClipSources(ctx, EnumerateRecordingMediaFiles(ResolveRecordingsFolderPath(ctx)));
+    }
+}
+
+void ApplyClipsLibrarySnapshot(AppContext* ctx, const RecordingLibrarySnapshot& snapshot)
+{
+    if (!ctx || !ctx->clips.sourceCombo) {
+        return;
+    }
+    const auto folderKey = RecordingPathKey(ResolveRecordingsFolderPath(ctx));
+    std::vector<std::filesystem::path> files;
+    for (const auto& file : snapshot.files) {
+        if (RecordingPathKey(file.path.parent_path()) == folderKey) {
+            files.push_back(file.path);
         }
     }
+    SetClipSources(ctx, std::move(files));
+}
+
+bool HandleClipsCommand(HWND hwnd, AppContext* ctx, int controlId)
+{
+    switch (controlId)
+    {
+    case IDC_CLIPS_REFRESH:
+        RefreshClipsSourceList(ctx);
+        SetStatus(ctx, L"Clip source list refreshed.");
+        break;
+    case IDC_CLIPS_SOURCE_COMBO:
+        LoadClipFromSelection(ctx, true);
+        break;
+    case IDC_CLIPS_PLAY_PAUSE: {
+        if (!ctx->clips.loaded || !ctx->clips.previewEngine)
+        {
+            break;
+        }
+        if (ctx->clips.isPlaying)
+        {
+            const HRESULT pauseHr = ctx->clips.previewEngine->Pause();
+            if (SUCCEEDED(pauseHr))
+            {
+                ctx->clips.isPlaying = false;
+                SetStatus(ctx, L"Clip pause requested (position-ms=" +
+                                   std::to_wstring(ctx->clips.previewEngine->PositionMilliseconds()) + L").");
+            }
+            else
+            {
+                SetStatus(ctx, L"Clip pause failed (" + FormatHresultHex(pauseHr) + L").");
+            }
+        }
+        else
+        {
+            const HRESULT playHr = ctx->clips.previewEngine->Play();
+            if (SUCCEEDED(playHr))
+            {
+                ctx->clips.isPlaying = true;
+                SetStatus(ctx, std::wstring(L"Clip play requested (playing=") +
+                                   (ctx->clips.previewEngine->IsPlaying() ? L"yes" : L"no") + L", position-ms=" +
+                                   std::to_wstring(ctx->clips.previewEngine->PositionMilliseconds()) + L").");
+            }
+            else
+            {
+                SetStatus(ctx, L"Clip play failed (" + FormatHresultHex(playHr) + L").");
+            }
+        }
+        RefreshClipsPlaybackControls(ctx);
+        break;
+    }
+    case IDC_CLIPS_SET_START: {
+        if (!ctx->clips.loaded)
+        {
+            break;
+        }
+        const int currentSeconds = QueryClipPositionMs(ctx, 0) / 1000;
+        if (ctx->clips.startEdit)
+        {
+            SetWindowTextW(ctx->clips.startEdit, FormatElapsed(std::chrono::seconds(currentSeconds)).c_str());
+        }
+        if (ctx->clips.timeline)
+        {
+            InvalidateControlAndParentRegion(ctx->clips.timeline);
+        }
+        break;
+    }
+    case IDC_CLIPS_SET_END: {
+        if (!ctx->clips.loaded)
+        {
+            break;
+        }
+        const int currentSeconds = QueryClipPositionMs(ctx, 0) / 1000;
+        if (ctx->clips.endEdit)
+        {
+            SetWindowTextW(ctx->clips.endEdit, FormatElapsed(std::chrono::seconds(currentSeconds)).c_str());
+        }
+        if (ctx->clips.timeline)
+        {
+            InvalidateControlAndParentRegion(ctx->clips.timeline);
+        }
+        break;
+    }
+    case IDC_CLIPS_EXPORT: {
+        BeginClipExport(ctx, false);
+        break;
+    }
+    case IDC_CLIPS_EXPORT_PRECISE: {
+        BeginClipExport(ctx, true);
+        break;
+    }
+    case IDC_CLIPS_OPEN_FOLDER: {
+        const auto clipsFolder = ResolveClipsOutputFolderPath(ctx);
+        if (clipsFolder.empty())
+        {
+            SetStatus(ctx, L"Clips folder is unavailable.");
+            break;
+        }
+        std::error_code ec;
+        std::filesystem::create_directories(clipsFolder, ec);
+        if (ec)
+        {
+            SetStatus(ctx, std::wstring(L"Could not open Clips folder: ") + ToWide(ec.message()));
+            break;
+        }
+        const auto result = reinterpret_cast<intptr_t>(
+            ShellExecuteW(hwnd, L"open", clipsFolder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+        if (result <= 32)
+        {
+            SetStatus(ctx, L"Failed to open Clips folder.");
+        }
+        break;
+    }
+    default:
+        return false;
+    }
+    return true;
 }
 
 void SyncClipTimelineFromPlayback(AppContext* ctx)

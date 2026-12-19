@@ -86,5 +86,5 @@ void ApplyLibrarySnapshot(AppContext *ctx, std::shared_ptr<const RecordingLibrar
     RefreshRecordingsList(ctx, false);
     RefreshYouTubeMediaList(ctx, false);
     if (ctx->activeTab == AppContext::MainTab::Clips)
-        RefreshClipsSourceList(ctx, false);
+        ApplyClipsLibrarySnapshot(ctx, *ctx->recordings.library);
 }
