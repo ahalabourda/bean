@@ -44,7 +44,9 @@ class RecordingOrchestrator
     void StopMonitoring();
 
     bool StartManualRecording(std::string &error);
+    // During backend startup, success acknowledges the stop request.
     bool StopManualRecording(std::string &error);
+    // Closes recording admission and waits for the backend stop to finish.
     bool StopForShutdown(std::string &error);
     bool RequestClip(std::string &error);
     bool RequestClipAsync(std::string &error);
@@ -61,6 +63,8 @@ class RecordingOrchestrator
     bool IsMonitoring() const;
 
   private:
+    enum class ManualStopAdmission { Rejected, Deferred, Submit };
+    ManualStopAdmission AdmitManualStop(std::string &error);
     bool StartMonitoringImpl(std::string &error);
     void StopMonitoringImpl();
     bool StartManualRecordingImpl(std::string &error);
@@ -125,7 +129,10 @@ class RecordingOrchestrator
     // True while Initialize/StartRecording are running outside mutex_. Guards
     // against overlapping starts and tells Tick not to treat the gap as idle.
     std::atomic<bool> recordingStartInProgress_{false};
-    std::atomic<int> pendingStopCode_{-1};
+    // Protects the handoff between callers and the executor during backend
+    // startup. Never held across a backend call.
+    std::mutex startStopMutex_;
+    bool manualStopPending_ = false;
     // Guarded separately from mutex_ because the trim worker pushes status from
     // a background thread while the UI thread may be installing the callback.
     mutable std::mutex statusCallbackMutex_;

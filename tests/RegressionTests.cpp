@@ -268,6 +268,8 @@ void AsyncCommandsAndPreviewGenerations()
     bean::core::AppSettings settings;
     settings.outputDirectory = fixtureRoot / "async";
     recording.ApplySettings(settings);
+    auto repository = std::make_shared<bean::core::RunRepository>(settings.outputDirectory / "runs.db");
+    recording.SetRunRepository(repository);
     std::atomic<bool> started{false};
     recording.SetEventCallback([&](bean::core::RecordingEvent event) {
         if (event == bean::core::RecordingEvent::Started)
@@ -282,8 +284,25 @@ void AsyncCommandsAndPreviewGenerations()
            "Starting is visible without blocking the UI");
     recording.ApplySettingsAsync(settings);
     recording.TickAsync();
-    Expect(recording.StopForShutdown(error), "Shutdown accepts pending start cancellation");
+    Expect(recording.StopManualRecordingAsync(error), "Manual stop is admitted before shutdown");
+    std::atomic<bool> shutdownReturned{false};
+    bool shutdownStopped = false;
+    std::thread shutdown([&] {
+        std::string shutdownError;
+        shutdownStopped = recording.StopForShutdown(shutdownError);
+        shutdownReturned = true;
+    });
+    Expect(Wait([&] { return !recording.StopManualRecordingAsync(error); }),
+           "Shutdown closes manual stop admission");
+    Expect(!recording.StopManualRecording(error), "Synchronous manual stop cannot override shutdown");
+    Expect(!recording.StartManualRecordingAsync(error), "Shutdown closes asynchronous start admission");
+    Expect(!shutdownReturned, "Shutdown waits for a blocked backend start");
     engine->release = true;
+    shutdown.join();
+    Expect(shutdownStopped, "Shutdown reports the completed stop");
+    const auto runs = repository->ListRuns(error);
+    Expect(runs.size() == 1 && runs.front().stopReason == "shutdown",
+           "Shutdown takes precedence over a pending manual stop");
     recording.StopMonitoring();
     Expect(recording.GetState() == bean::core::OrchestratorState::Idle && !engine->IsRecording(),
            "Shutdown drains and cancels active start");

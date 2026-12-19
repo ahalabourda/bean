@@ -185,6 +185,11 @@ RecordingOrchestrator::~RecordingOrchestrator()
 bool RecordingOrchestrator::QueueCommand(std::function<bool(std::string &)> work, std::string &error)
 {
     error.clear();
+    if (shuttingDown_)
+    {
+        error = "Recorder is shutting down.";
+        return false;
+    }
     if (!commands_.Submit([this, work = std::move(work)]() {
             std::string failure;
             try
@@ -225,25 +230,32 @@ bool RecordingOrchestrator::StartManualRecording(std::string &error)
     }
     return commands_.Invoke([&]() { return StartManualRecordingImpl(error); });
 }
-bool RecordingOrchestrator::StopManualRecording(std::string &error)
+RecordingOrchestrator::ManualStopAdmission RecordingOrchestrator::AdmitManualStop(std::string &error)
 {
+    std::scoped_lock lock(startStopMutex_);
+    if (shuttingDown_)
+    {
+        error = "Recorder is shutting down.";
+        return ManualStopAdmission::Rejected;
+    }
     if (recordingStartInProgress_)
     {
-        pendingStopCode_ = static_cast<int>(RecordingStopReason::Manual);
+        manualStopPending_ = true;
         error.clear();
-        return true;
+        return ManualStopAdmission::Deferred;
     }
+    return ManualStopAdmission::Submit;
+}
+bool RecordingOrchestrator::StopManualRecording(std::string &error)
+{
+    const auto admission = AdmitManualStop(error);
+    if (admission != ManualStopAdmission::Submit)
+        return admission == ManualStopAdmission::Deferred;
     return commands_.Invoke([&]() { return StopManualRecordingImpl(error); });
 }
 bool RecordingOrchestrator::StopForShutdown(std::string &error)
 {
     shuttingDown_ = true;
-    if (recordingStartInProgress_)
-    {
-        pendingStopCode_ = static_cast<int>(RecordingStopReason::Shutdown);
-        error.clear();
-        return true;
-    }
     return commands_.Invoke([&]() { return StopForShutdownImpl(error); });
 }
 void RecordingOrchestrator::Tick()
@@ -270,12 +282,9 @@ bool RecordingOrchestrator::StartManualRecordingAsync(std::string &error)
 }
 bool RecordingOrchestrator::StopManualRecordingAsync(std::string &error)
 {
-    if (recordingStartInProgress_)
-    {
-        pendingStopCode_ = static_cast<int>(RecordingStopReason::Manual);
-        error.clear();
-        return true;
-    }
+    const auto admission = AdmitManualStop(error);
+    if (admission != ManualStopAdmission::Submit)
+        return admission == ManualStopAdmission::Deferred;
     return QueueCommand([this](std::string &e) { return StopManualRecordingImpl(e); }, error);
 }
 bool RecordingOrchestrator::RequestClipAsync(std::string &error)
@@ -508,11 +517,10 @@ bool RecordingOrchestrator::StartManualRecordingImpl(std::string &error)
 bool RecordingOrchestrator::StopManualRecordingImpl(std::string &error)
 {
     std::scoped_lock lock(mutex_);
-    if (recordingStartInProgress_)
+    if (shuttingDown_)
     {
-        pendingStopCode_ = static_cast<int>(RecordingStopReason::Manual);
-        error.clear();
-        return true;
+        error = "Recorder is shutting down.";
+        return false;
     }
     const bool stopped = StopRecordingInternal(RecordingStopReason::Manual, error);
     if (stopped)
@@ -523,12 +531,6 @@ bool RecordingOrchestrator::StopManualRecordingImpl(std::string &error)
 bool RecordingOrchestrator::StopForShutdownImpl(std::string &error)
 {
     std::scoped_lock lock(mutex_);
-    if (recordingStartInProgress_)
-    {
-        pendingStopCode_ = static_cast<int>(RecordingStopReason::Shutdown);
-        error.clear();
-        return true;
-    }
     const bool stopped = StopRecordingInternal(RecordingStopReason::Shutdown, error);
     if (stopped)
         ResetMythicTrackingState();
@@ -577,7 +579,7 @@ void RecordingOrchestrator::TickImpl()
     {
         return;
     }
-    if (recordingStartInProgress_)
+    if (shuttingDown_ || recordingStartInProgress_)
     {
         return;
     }
@@ -996,8 +998,15 @@ bool RecordingOrchestrator::StartRecordingInternal(RecordingStartReason reason, 
     PushStatus("Recording video output: " + std::to_string(recordingConfig.width) + "x" +
                std::to_string(recordingConfig.height) + " (selected height=" + std::to_string(selectedHeight) + ")");
 
-    pendingStopCode_ = -1;
-    recordingStartInProgress_ = true;
+    {
+        std::scoped_lock admissionLock(startStopMutex_);
+        if (shuttingDown_)
+        {
+            error = "Recorder is shutting down.";
+            return false;
+        }
+        recordingStartInProgress_ = true;
+    }
     state_ = OrchestratorState::Starting;
     lock.unlock();
 
@@ -1017,7 +1026,13 @@ bool RecordingOrchestrator::StartRecordingInternal(RecordingStartReason reason, 
     }
 
     lock.lock();
-    recordingStartInProgress_ = false;
+    bool manualStopPending = false;
+    {
+        std::scoped_lock admissionLock(startStopMutex_);
+        recordingStartInProgress_ = false;
+        manualStopPending = manualStopPending_;
+        manualStopPending_ = false;
+    }
 
     if (!initialized)
     {
@@ -1069,11 +1084,9 @@ bool RecordingOrchestrator::StartRecordingInternal(RecordingStartReason reason, 
     {
         PushStatus("Recording audio settings: " + startDiagnostics);
     }
-    const int pendingStop = pendingStopCode_.exchange(-1);
-    if (pendingStop >= 0)
+    if (manualStopPending && !shuttingDown_)
     {
-        const auto stopReason = static_cast<RecordingStopReason>(pendingStop);
-        const bool stopped = StopRecordingInternal(stopReason, error);
+        const bool stopped = StopRecordingInternal(RecordingStopReason::Manual, error);
         if (stopped)
             ResetMythicTrackingState();
         return stopped;
