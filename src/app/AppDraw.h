@@ -1,19 +1,11 @@
+#include "app/ui/BeanFileList.h"
+#include "app/ui/BeanTextBox.h"
+#include "app/ui/BeanComboBox.h"
 #pragma once
 
 #include "app/AppContext.h"
 
 extern VisualTheme gTheme;
-
-enum class BeanFileListKind {
-    Recordings,
-    YouTube,
-    Participants
-};
-
-inline constexpr int kBeanFileListRowHeight = 26;
-inline constexpr int kBeanFileListScrollbarWidth = 14;
-inline constexpr int kBeanParticipantVisibleRows = 5;
-inline constexpr int kBeanParticipantListHeight = kBeanFileListRowHeight * kBeanParticipantVisibleRows;
 
 void EnsureThemeResources();
 void RebuildThemeColorResources();
@@ -29,14 +21,6 @@ void ApplyRecordingsFonts(AppContext* ctx);
 HWND CreateBeanFileList(HWND parent, int controlId, AppContext* ctx, BeanFileListKind kind);
 void RefreshBeanFileList(HWND list);
 int GetBeanFileListSelectedIndex(HWND list);
-HWND CreateBeanTextBox(
-    HWND parent,
-    int controlId,
-    const wchar_t* initialText,
-    LONG_PTR style,
-    AppContext* ctx);
-void SetBeanTextBoxPlaceholder(HWND hwnd, const wchar_t* placeholder);
-bool CopyBeanTextBoxText(HWND hwnd);
 
 bool IsStyledButtonId(int controlId);
 bool IsStyledComboId(int controlId);

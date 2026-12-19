@@ -27,6 +27,7 @@ struct FinishedRecordingSnapshot {
     std::optional<int> keystoneLevel;
     std::optional<std::string> observedDungeonName;
     std::string encoderPreset;
+    std::optional<bool> timedResult;
     std::vector<log::MythicParticipant> participants;
 };
 

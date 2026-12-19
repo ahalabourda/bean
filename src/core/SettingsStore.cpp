@@ -301,18 +301,7 @@ AppSettings::ChatBlockerAnchor ParseChatBlockerAnchor(const std::string& value)
 
 std::filesystem::path GetKnownFolderFromEnv(const char* name)
 {
-    char* value = nullptr;
-    size_t len = 0;
-    if (_dupenv_s(&value, &len, name) != 0 || value == nullptr || len == 0) {
-        if (value) {
-            free(value);
-        }
-        return {};
-    }
-
-    std::filesystem::path out(value);
-    free(value);
-    return out;
+    return bean::util::GetEnvironmentWide(bean::util::ToWide(name));
 }
 
 std::string PercentEncodeToken(const std::string& input)
@@ -472,18 +461,18 @@ bool SettingsStore::LoadLocked(AppSettings& settings, std::string& error) const
 
     const auto output = ReadQuoted(content, SettingsKeys::kOutputDirectory);
     if (!output.empty()) {
-        settings.outputDirectory = output;
+        settings.outputDirectory = bean::util::PathFromUtf8(output);
     }
     const auto wowInstallDir = ReadQuoted(content, SettingsKeys::kWowInstallDirectory);
     if (!wowInstallDir.empty()) {
-        settings.wowInstallDirectory = wowInstallDir;
+        settings.wowInstallDirectory = bean::util::PathFromUtf8(wowInstallDir);
     } else {
         // Older releases stored the selected flavor's Logs directory. Convert
         // valid retail/PTR paths to the shared installation root.
         const auto legacyWowLogDir = ReadQuoted(content, SettingsKeys::kLegacyWowLogDirectory);
         if (!legacyWowLogDir.empty()) {
             const auto migratedInstall =
-                ResolveWowInstallDirectoryFromLogDirectory(legacyWowLogDir);
+                ResolveWowInstallDirectoryFromLogDirectory(bean::util::PathFromUtf8(legacyWowLogDir));
             if (migratedInstall.has_value()) {
                 settings.wowInstallDirectory = *migratedInstall;
             }
@@ -546,7 +535,7 @@ bool SettingsStore::LoadLocked(AppSettings& settings, std::string& error) const
     settings.chatBlockerUseCustomImage = ReadBool(content, SettingsKeys::kChatBlockerUseCustomImage, settings.chatBlockerUseCustomImage);
     const auto chatBlockerCustomImagePath = ReadQuoted(content, SettingsKeys::kChatBlockerCustomImagePath);
     if (!chatBlockerCustomImagePath.empty()) {
-        settings.chatBlockerCustomImagePath = chatBlockerCustomImagePath;
+        settings.chatBlockerCustomImagePath = bean::util::PathFromUtf8(chatBlockerCustomImagePath);
     }
     settings.chatBlockerCustomImageSourceWidth =
         ClampInt(ReadInt(content, SettingsKeys::kChatBlockerCustomImageSourceWidth, settings.chatBlockerCustomImageSourceWidth), 0, 16384, 0);
@@ -631,8 +620,8 @@ bool SettingsStore::SaveLocked(const AppSettings& settings, std::string& error) 
     stream
         << "{\n"
         << "  \"" << SettingsKeys::kSchemaVersion << "\": " << kSettingsSchemaVersion << ",\n"
-        << "  \"" << SettingsKeys::kOutputDirectory << "\": \"" << EscapeJson(settings.outputDirectory.string()) << "\",\n"
-        << "  \"" << SettingsKeys::kWowInstallDirectory << "\": \"" << EscapeJson(settings.wowInstallDirectory.string()) << "\",\n"
+        << "  \"" << SettingsKeys::kOutputDirectory << "\": \"" << EscapeJson(bean::util::ToUtf8(settings.outputDirectory)) << "\",\n"
+        << "  \"" << SettingsKeys::kWowInstallDirectory << "\": \"" << EscapeJson(bean::util::ToUtf8(settings.wowInstallDirectory)) << "\",\n"
         << "  \"" << SettingsKeys::kVideoEncoder << "\": \"" << EscapeJson(settings.videoEncoder) << "\",\n"
         << "  \"" << SettingsKeys::kEncoderPreset << "\": \"" << EscapeJson(settings.encoderPreset) << "\",\n"
         << "  \"" << SettingsKeys::kVideoContainer << "\": \"" << EscapeJson(settings.videoContainer) << "\",\n"
@@ -655,7 +644,7 @@ bool SettingsStore::SaveLocked(const AppSettings& settings, std::string& error) 
         << "  \"" << SettingsKeys::kManualStopKeybindVirtualKey << "\": " << settings.manualStopKeybind.virtualKey << ",\n"
         << "  \"" << SettingsKeys::kChatBlockerEnabled << "\": " << (settings.chatBlockerEnabled ? "true" : "false") << ",\n"
         << "  \"" << SettingsKeys::kChatBlockerUseCustomImage << "\": " << (settings.chatBlockerUseCustomImage ? "true" : "false") << ",\n"
-        << "  \"" << SettingsKeys::kChatBlockerCustomImagePath << "\": \"" << EscapeJson(settings.chatBlockerCustomImagePath.string()) << "\",\n"
+        << "  \"" << SettingsKeys::kChatBlockerCustomImagePath << "\": \"" << EscapeJson(bean::util::ToUtf8(settings.chatBlockerCustomImagePath)) << "\",\n"
         << "  \"" << SettingsKeys::kChatBlockerCustomImageSourceWidth << "\": " << settings.chatBlockerCustomImageSourceWidth << ",\n"
         << "  \"" << SettingsKeys::kChatBlockerCustomImageSourceHeight << "\": " << settings.chatBlockerCustomImageSourceHeight << ",\n"
         << "  \"" << SettingsKeys::kChatBlockerCustomImageSizesByFileName << "\": \"" << EscapeJson(SerializeChatBlockerImageSizesMap(settings.chatBlockerCustomImageSizesByFileName)) << "\",\n"

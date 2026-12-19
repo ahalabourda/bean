@@ -49,7 +49,7 @@ std::filesystem::path ResolveChatBlockerImagesDirectory(const AppContext* ctx)
     if (!ctx) {
         return {};
     }
-    const auto appDataDirectory = ctx->settingsStore.GetConfigPath().parent_path();
+    const auto appDataDirectory = ctx->services.settingsStore.GetConfigPath().parent_path();
     if (appDataDirectory.empty()) {
         return {};
     }
@@ -177,10 +177,10 @@ std::vector<std::wstring> EnumerateChatBlockerImageFileNames(const AppContext* c
 
 std::filesystem::path ResolveSelectedChatBlockerImagePath(const AppContext* ctx)
 {
-    if (!ctx || !ctx->chatBlockerImageCombo) {
+    if (!ctx || !ctx->chatPrivacy.blockerImageCombo) {
         return {};
     }
-    const std::wstring fileName = GetSelectedComboText(ctx->chatBlockerImageCombo);
+    const std::wstring fileName = GetSelectedComboText(ctx->chatPrivacy.blockerImageCombo);
     if (fileName.empty() || _wcsicmp(fileName.c_str(), L"No images imported") == 0) {
         return {};
     }
@@ -202,11 +202,11 @@ std::string ResolveSelectedChatBlockerImageFileNameKey(const AppContext* ctx)
 
 void RememberChatBlockerSizeForSelectedImage(AppContext* ctx)
 {
-    if (!ctx || !ctx->chatBlockerWidthEdit || !ctx->chatBlockerHeightEdit) {
+    if (!ctx || !ctx->chatPrivacy.blockerWidthEdit || !ctx->chatPrivacy.blockerHeightEdit) {
         return;
     }
-    const bool customSelected = ctx->chatBlockerImageCustomRadio
-        && SendMessageW(ctx->chatBlockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    const bool customSelected = ctx->chatPrivacy.blockerImageCustomRadio
+        && SendMessageW(ctx->chatPrivacy.blockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED;
     if (!customSelected) {
         return;
     }
@@ -216,10 +216,10 @@ void RememberChatBlockerSizeForSelectedImage(AppContext* ctx)
         return;
     }
 
-    const int width = (std::max)(0, ReadIntControl(ctx->chatBlockerWidthEdit, ctx->settings.chatBlockerWidth));
-    const int height = (std::max)(0, ReadIntControl(ctx->chatBlockerHeightEdit, ctx->settings.chatBlockerHeight));
+    const int width = (std::max)(0, ReadIntControl(ctx->chatPrivacy.blockerWidthEdit, ctx->services.settings.chatBlockerWidth));
+    const int height = (std::max)(0, ReadIntControl(ctx->chatPrivacy.blockerHeightEdit, ctx->services.settings.chatBlockerHeight));
     if (width > 0 && height > 0) {
-        ctx->settings.chatBlockerCustomImageSizesByFileName[imageFileNameKey] = std::make_pair(width, height);
+        ctx->services.settings.chatBlockerCustomImageSizesByFileName[imageFileNameKey] = std::make_pair(width, height);
     }
 }
 
@@ -230,8 +230,8 @@ bool SyncChatBlockerSelectionToImageMetadata(AppContext* ctx, bool resetBlockerS
     }
     const auto imagePath = ResolveSelectedChatBlockerImagePath(ctx);
     if (imagePath.empty()) {
-        ctx->chatBlockerCustomSourceWidth = 0;
-        ctx->chatBlockerCustomSourceHeight = 0;
+        ctx->chatPrivacy.blockerCustomSourceWidth = 0;
+        ctx->chatPrivacy.blockerCustomSourceHeight = 0;
         return false;
     }
 
@@ -240,38 +240,38 @@ bool SyncChatBlockerSelectionToImageMetadata(AppContext* ctx, bool resetBlockerS
     if (!TryReadImageDimensions(imagePath, sourceWidth, sourceHeight)) {
         return false;
     }
-    ctx->chatBlockerCustomSourceWidth = sourceWidth;
-    ctx->chatBlockerCustomSourceHeight = sourceHeight;
-    if (resetBlockerSizeToImage && ctx->chatBlockerWidthEdit && ctx->chatBlockerHeightEdit) {
+    ctx->chatPrivacy.blockerCustomSourceWidth = sourceWidth;
+    ctx->chatPrivacy.blockerCustomSourceHeight = sourceHeight;
+    if (resetBlockerSizeToImage && ctx->chatPrivacy.blockerWidthEdit && ctx->chatPrivacy.blockerHeightEdit) {
         int widthToApply = sourceWidth;
         int heightToApply = sourceHeight;
         const std::string imageFileNameKey = ToUtf8(imagePath.filename().wstring());
-        const auto it = ctx->settings.chatBlockerCustomImageSizesByFileName.find(imageFileNameKey);
-        if (it != ctx->settings.chatBlockerCustomImageSizesByFileName.end()
+        const auto it = ctx->services.settings.chatBlockerCustomImageSizesByFileName.find(imageFileNameKey);
+        if (it != ctx->services.settings.chatBlockerCustomImageSizesByFileName.end()
             && it->second.first > 0
             && it->second.second > 0) {
             widthToApply = it->second.first;
             heightToApply = it->second.second;
         }
-        SetWindowTextW(ctx->chatBlockerWidthEdit, ToWide(std::to_string(widthToApply)).c_str());
-        SetWindowTextW(ctx->chatBlockerHeightEdit, ToWide(std::to_string(heightToApply)).c_str());
+        SetWindowTextW(ctx->chatPrivacy.blockerWidthEdit, ToWide(std::to_string(widthToApply)).c_str());
+        SetWindowTextW(ctx->chatPrivacy.blockerHeightEdit, ToWide(std::to_string(heightToApply)).c_str());
     }
     return true;
 }
 
 void RefreshChatBlockerImageCombo(AppContext* ctx, const std::wstring& preferredFileName)
 {
-    if (!ctx || !ctx->chatBlockerImageCombo) {
+    if (!ctx || !ctx->chatPrivacy.blockerImageCombo) {
         return;
     }
 
     const std::wstring requestedSelection = preferredFileName.empty()
-        ? GetSelectedComboText(ctx->chatBlockerImageCombo)
+        ? GetSelectedComboText(ctx->chatPrivacy.blockerImageCombo)
         : preferredFileName;
 
     const auto imageFileNames = EnumerateChatBlockerImageFileNames(ctx);
     const int existingItemCount = static_cast<int>(SendMessageW(
-        ctx->chatBlockerImageCombo,
+        ctx->chatPrivacy.blockerImageCombo,
         CB_GETCOUNT,
         0,
         0));
@@ -281,12 +281,12 @@ void RefreshChatBlockerImageCombo(AppContext* ctx, const std::wstring& preferred
     bool contentsMatch = existingItemCount == expectedItemCount;
     if (contentsMatch && imageFileNames.empty()) {
         contentsMatch = _wcsicmp(
-                GetComboItemText(ctx->chatBlockerImageCombo, 0).c_str(),
+                GetComboItemText(ctx->chatPrivacy.blockerImageCombo, 0).c_str(),
                 L"No images imported") == 0;
     } else if (contentsMatch) {
         for (size_t index = 0; index < imageFileNames.size(); ++index) {
             if (_wcsicmp(
-                    GetComboItemText(ctx->chatBlockerImageCombo, static_cast<int>(index)).c_str(),
+                    GetComboItemText(ctx->chatPrivacy.blockerImageCombo, static_cast<int>(index)).c_str(),
                     imageFileNames[index].c_str()) != 0) {
                 contentsMatch = false;
                 break;
@@ -294,7 +294,7 @@ void RefreshChatBlockerImageCombo(AppContext* ctx, const std::wstring& preferred
         }
     }
     if (contentsMatch) {
-        const std::wstring currentSelection = GetSelectedComboText(ctx->chatBlockerImageCombo);
+        const std::wstring currentSelection = GetSelectedComboText(ctx->chatPrivacy.blockerImageCombo);
         const std::wstring desiredSelection = preferredFileName.empty()
             ? currentSelection
             : preferredFileName;
@@ -308,13 +308,13 @@ void RefreshChatBlockerImageCombo(AppContext* ctx, const std::wstring& preferred
             }
         }
         const int currentIndex = static_cast<int>(SendMessageW(
-            ctx->chatBlockerImageCombo,
+            ctx->chatPrivacy.blockerImageCombo,
             CB_GETCURSEL,
             0,
             0));
         if (currentIndex != desiredIndex) {
             SendMessageW(
-                ctx->chatBlockerImageCombo,
+                ctx->chatPrivacy.blockerImageCombo,
                 CB_SETCURSEL,
                 static_cast<WPARAM>(desiredIndex),
                 0);
@@ -322,22 +322,22 @@ void RefreshChatBlockerImageCombo(AppContext* ctx, const std::wstring& preferred
         return;
     }
 
-    SendMessageW(ctx->chatBlockerImageCombo, CB_RESETCONTENT, 0, 0);
+    SendMessageW(ctx->chatPrivacy.blockerImageCombo, CB_RESETCONTENT, 0, 0);
 
     if (imageFileNames.empty()) {
         SendMessageW(
-            ctx->chatBlockerImageCombo,
+            ctx->chatPrivacy.blockerImageCombo,
             CB_ADDSTRING,
             0,
             reinterpret_cast<LPARAM>(L"No images imported"));
-        SendMessageW(ctx->chatBlockerImageCombo, CB_SETCURSEL, 0, 0);
+        SendMessageW(ctx->chatPrivacy.blockerImageCombo, CB_SETCURSEL, 0, 0);
         return;
     }
 
     int selectedIndex = -1;
     for (size_t index = 0; index < imageFileNames.size(); ++index) {
         const int comboIndex = static_cast<int>(SendMessageW(
-            ctx->chatBlockerImageCombo,
+            ctx->chatPrivacy.blockerImageCombo,
             CB_ADDSTRING,
             0,
             reinterpret_cast<LPARAM>(imageFileNames[index].c_str())));
@@ -350,7 +350,7 @@ void RefreshChatBlockerImageCombo(AppContext* ctx, const std::wstring& preferred
         selectedIndex = 0;
     }
     SendMessageW(
-        ctx->chatBlockerImageCombo,
+        ctx->chatPrivacy.blockerImageCombo,
         CB_SETCURSEL,
         selectedIndex >= 0 ? static_cast<WPARAM>(selectedIndex) : static_cast<WPARAM>(-1),
         0);
@@ -370,50 +370,48 @@ void RefreshChatBlockerImageControls(AppContext* ctx)
     if (!ctx) {
         return;
     }
-    const bool customSelected = ctx->chatBlockerImageCustomRadio
-        && SendMessageW(ctx->chatBlockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED;
-    if (ctx->chatBlockerImageCombo) {
+    const bool customSelected = ctx->chatPrivacy.blockerImageCustomRadio
+        && SendMessageW(ctx->chatPrivacy.blockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    if (ctx->chatPrivacy.blockerImageCombo) {
         const BOOL shouldEnable = customSelected ? TRUE : FALSE;
-        if (IsWindowEnabled(ctx->chatBlockerImageCombo) != shouldEnable) {
-            EnableWindow(ctx->chatBlockerImageCombo, shouldEnable);
+        if (IsWindowEnabled(ctx->chatPrivacy.blockerImageCombo) != shouldEnable) {
+            EnableWindow(ctx->chatPrivacy.blockerImageCombo, shouldEnable);
         }
     }
-    if (ctx->chatBlockerImageImportButton) {
-        if (!IsWindowEnabled(ctx->chatBlockerImageImportButton)) {
-            EnableWindow(ctx->chatBlockerImageImportButton, TRUE);
+    if (ctx->chatPrivacy.blockerImageImportButton) {
+        if (!IsWindowEnabled(ctx->chatPrivacy.blockerImageImportButton)) {
+            EnableWindow(ctx->chatPrivacy.blockerImageImportButton, TRUE);
         }
     }
-    if (ctx->chatBlockerImageOpenFolderButton) {
-        if (!IsWindowEnabled(ctx->chatBlockerImageOpenFolderButton)) {
-            EnableWindow(ctx->chatBlockerImageOpenFolderButton, TRUE);
+    if (ctx->chatPrivacy.blockerImageOpenFolderButton) {
+        if (!IsWindowEnabled(ctx->chatPrivacy.blockerImageOpenFolderButton)) {
+            EnableWindow(ctx->chatPrivacy.blockerImageOpenFolderButton, TRUE);
         }
     }
 }
 
 void ApplyChatBlockerAspectForEdit(AppContext* ctx, int editedControlId)
 {
-    if (!ctx || ctx->chatBlockerAspectAdjusting) {
+    if (!ctx || ctx->chatPrivacy.blockerAspectAdjusting) {
         return;
     }
-    const bool customSelected = ctx->chatBlockerImageCustomRadio
-        && SendMessageW(ctx->chatBlockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED;
-    if (!customSelected || ctx->chatBlockerCustomSourceWidth <= 0 || ctx->chatBlockerCustomSourceHeight <= 0) {
+    const bool customSelected = ctx->chatPrivacy.blockerImageCustomRadio
+        && SendMessageW(ctx->chatPrivacy.blockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    if (!customSelected || ctx->chatPrivacy.blockerCustomSourceWidth <= 0 || ctx->chatPrivacy.blockerCustomSourceHeight <= 0) {
         return;
     }
 
-    ctx->chatBlockerAspectAdjusting = true;
-    if (editedControlId == IDC_CHAT_BLOCKER_WIDTH_EDIT && ctx->chatBlockerWidthEdit && ctx->chatBlockerHeightEdit) {
-        const int width = (std::max)(0, ReadIntControl(ctx->chatBlockerWidthEdit, ctx->settings.chatBlockerWidth));
-        const int height = ScaleByAspectRatio(width, ctx->chatBlockerCustomSourceHeight, ctx->chatBlockerCustomSourceWidth);
-        ctx->chatBlockerIgnoreNextHeightChange = true;
-        SetWindowTextW(ctx->chatBlockerHeightEdit, ToWide(std::to_string(height)).c_str());
-    } else if (editedControlId == IDC_CHAT_BLOCKER_HEIGHT_EDIT && ctx->chatBlockerHeightEdit && ctx->chatBlockerWidthEdit) {
-        const int height = (std::max)(0, ReadIntControl(ctx->chatBlockerHeightEdit, ctx->settings.chatBlockerHeight));
-        const int width = ScaleByAspectRatio(height, ctx->chatBlockerCustomSourceWidth, ctx->chatBlockerCustomSourceHeight);
-        ctx->chatBlockerIgnoreNextWidthChange = true;
-        SetWindowTextW(ctx->chatBlockerWidthEdit, ToWide(std::to_string(width)).c_str());
+    ctx->chatPrivacy.blockerAspectAdjusting = true;
+    if (editedControlId == IDC_CHAT_BLOCKER_WIDTH_EDIT && ctx->chatPrivacy.blockerWidthEdit && ctx->chatPrivacy.blockerHeightEdit) {
+        const int width = (std::max)(0, ReadIntControl(ctx->chatPrivacy.blockerWidthEdit, ctx->services.settings.chatBlockerWidth));
+        const int height = ScaleByAspectRatio(width, ctx->chatPrivacy.blockerCustomSourceHeight, ctx->chatPrivacy.blockerCustomSourceWidth);
+        SetWindowTextW(ctx->chatPrivacy.blockerHeightEdit, ToWide(std::to_string(height)).c_str());
+    } else if (editedControlId == IDC_CHAT_BLOCKER_HEIGHT_EDIT && ctx->chatPrivacy.blockerHeightEdit && ctx->chatPrivacy.blockerWidthEdit) {
+        const int height = (std::max)(0, ReadIntControl(ctx->chatPrivacy.blockerHeightEdit, ctx->services.settings.chatBlockerHeight));
+        const int width = ScaleByAspectRatio(height, ctx->chatPrivacy.blockerCustomSourceWidth, ctx->chatPrivacy.blockerCustomSourceHeight);
+        SetWindowTextW(ctx->chatPrivacy.blockerWidthEdit, ToWide(std::to_string(width)).c_str());
     }
-    ctx->chatBlockerAspectAdjusting = false;
+    ctx->chatPrivacy.blockerAspectAdjusting = false;
 }
 
 bool DrawChatBlockerImageOverlay(HDC targetDc, const RECT& targetRect, const std::filesystem::path& imagePath)
@@ -502,10 +500,10 @@ bool SaveCustomChatBlockerImage(AppContext* ctx, const std::filesystem::path& so
         }
 
         RefreshChatBlockerImageCombo(ctx, targetPath.filename().wstring());
-        ctx->chatBlockerCustomSourceWidth = sourceWidth;
-        ctx->chatBlockerCustomSourceHeight = sourceHeight;
-        SetWindowTextW(ctx->chatBlockerWidthEdit, ToWide(std::to_string(sourceWidth)).c_str());
-        SetWindowTextW(ctx->chatBlockerHeightEdit, ToWide(std::to_string(sourceHeight)).c_str());
+        ctx->chatPrivacy.blockerCustomSourceWidth = sourceWidth;
+        ctx->chatPrivacy.blockerCustomSourceHeight = sourceHeight;
+        SetWindowTextW(ctx->chatPrivacy.blockerWidthEdit, ToWide(std::to_string(sourceWidth)).c_str());
+        SetWindowTextW(ctx->chatPrivacy.blockerHeightEdit, ToWide(std::to_string(sourceHeight)).c_str());
         return true;
     } catch (const std::exception& ex) {
         error = std::wstring(L"Unexpected error importing image: ") + ToWide(ex.what());

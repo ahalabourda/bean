@@ -40,8 +40,8 @@ void BeginFolderAvailabilityProbe(AppContext* ctx)
     }
 
     const std::uint64_t requestId = ctx->folderAvailabilityRequestId;
-    const std::wstring outputPath = GetWindowTextString(ctx->outputEdit);
-    const std::wstring wowInstallPath = GetWindowTextString(ctx->wowLogEdit);
+    const std::wstring outputPath = GetWindowTextString(ctx->configuration.outputEdit);
+    const std::wstring wowInstallPath = GetWindowTextString(ctx->configuration.wowLogEdit);
     if (!LaunchAppWorker(ctx, [ctx, requestId, outputPath, wowInstallPath]() {
         auto* result = new FolderAvailabilityResult();
         result->requestId = requestId;
@@ -62,7 +62,7 @@ void BeginRecordingReconciliation(AppContext* ctx)
     if (!ctx
         || !ctx->mainWindow
         || ctx->shuttingDown.load(std::memory_order_acquire)
-        || !ctx->runRepository) {
+        || !ctx->services.runRepository) {
         return;
     }
 
@@ -71,7 +71,7 @@ void BeginRecordingReconciliation(AppContext* ctx)
         return;
     }
 
-    const auto repository = ctx->runRepository;
+    const auto repository = ctx->services.runRepository;
     const auto currentOutput = ResolveRecordingsFolderPath(ctx);
     if (!LaunchAppWorker(ctx, [ctx, repository, currentOutput, requestId]() {
         auto* result = new RecordingReconciliationResult();
@@ -102,7 +102,7 @@ void BeginRecordingReconciliation(AppContext* ctx)
             pathNameCandidates.push_back(index);
             if (!runs[index].videoFileName.empty()) {
                 auto& storedNameCandidates = runsByFileName[
-                    RecordingFileNameKey(std::filesystem::path(runs[index].videoFileName))];
+                    RecordingFileNameKey(bean::util::PathFromUtf8(runs[index].videoFileName))];
                 if (std::find(storedNameCandidates.begin(), storedNameCandidates.end(), index)
                     == storedNameCandidates.end()) {
                     storedNameCandidates.push_back(index);
@@ -114,14 +114,14 @@ void BeginRecordingReconciliation(AppContext* ctx)
         }
 
         std::unordered_map<std::string, std::string> fileHashes;
-        const auto hashFile = [&fileHashes](const std::filesystem::path& path) -> std::optional<std::string> {
+        const auto hashFile = [&fileHashes, ctx](const std::filesystem::path& path) -> std::optional<std::string> {
             const auto key = RecordingPathKey(path);
             const auto cached = fileHashes.find(key);
             if (cached != fileHashes.end()) {
                 return cached->second;
             }
             std::string hashError;
-            const auto hash = bean::core::ComputeFileSha256(path, hashError);
+            const auto hash = bean::core::ComputeFileSha256(path, hashError, [ctx]() { return ctx->shuttingDown.load(); });
             if (hash.has_value()) {
                 fileHashes.emplace(key, *hash);
             }
@@ -129,6 +129,7 @@ void BeginRecordingReconciliation(AppContext* ctx)
         };
 
         for (const auto& file : files) {
+            if (ctx->shuttingDown.load()) break;
             const auto exact = runByPath.find(RecordingPathKey(file));
             if (exact == runByPath.end()) {
                 continue;
@@ -138,6 +139,7 @@ void BeginRecordingReconciliation(AppContext* ctx)
         }
 
         for (const auto& file : files) {
+            if (ctx->shuttingDown.load()) break;
             if (runByPath.find(RecordingPathKey(file)) != runByPath.end()) {
                 continue;
             }
@@ -205,12 +207,12 @@ void BeginRecordingReconciliation(AppContext* ctx)
             ctx,
             WM_BEAN_RECORDING_RECONCILIATION_COMPLETE,
             result);
-        ctx->recordingReconciliationInFlight.store(false, std::memory_order_release);
 
         // Seed hashes only after the relocation result has reached the UI.
         // This can read many large files, so it must never delay the list
         // refresh or make a tab appear unresponsive.
         for (const auto& file : files) {
+            if (ctx->shuttingDown.load()) break;
             const auto exact = runByPath.find(RecordingPathKey(file));
             if (exact == runByPath.end()) {
                 continue;
@@ -219,14 +221,24 @@ void BeginRecordingReconciliation(AppContext* ctx)
             if (runs[runIndex].contentHash.has_value()) {
                 continue;
             }
+            std::error_code identityError;
+            fileHashes.erase(RecordingPathKey(file));
+            const auto sizeBefore = std::filesystem::file_size(file, identityError);
+            const auto timeBefore = std::filesystem::last_write_time(file, identityError);
+            if (identityError) continue;
             if (const auto hash = hashFile(file); hash.has_value()) {
+                const auto sizeAfter = std::filesystem::file_size(file, identityError);
+                const auto timeAfter = std::filesystem::last_write_time(file, identityError);
+                if (identityError || sizeBefore != sizeAfter || timeBefore != timeAfter) continue;
                 std::string hashError;
-                repository->SetContentHash(runs[runIndex].videoPath, *hash, hashError);
+                repository->SetContentHashIfUnchanged(runs[runIndex].videoPath, file, *hash, sizeBefore, timeBefore, hashError);
             }
         }
-        if (!posted) {
+        (void)posted;
+        auto* finished = new RecordingReconciliationResult();
+        finished->requestId = requestId; finished->finished = true;
+        if (!PostOwnedAppMessage(ctx,WM_BEAN_RECORDING_RECONCILIATION_COMPLETE,finished))
             ctx->recordingReconciliationInFlight.store(false, std::memory_order_release);
-        }
     })) {
         ctx->recordingReconciliationInFlight.store(false, std::memory_order_release);
     }
@@ -242,7 +254,7 @@ void BeginDiskSpaceProbe(AppContext* ctx)
 
     const std::uint64_t requestId = ++ctx->diskSpaceRequestId;
     const auto outputPath = ResolveRecordingsFolderPath(ctx);
-    const auto recordingConfig = bean::core::ToRecordingConfig(ctx->settings);
+    const auto recordingConfig = bean::core::ToRecordingConfig(ctx->services.settings);
     if (ctx->diskSpaceProbeInFlight.exchange(true)) {
         return;
     }
@@ -284,7 +296,7 @@ void BeginFfmpegProbe(AppContext* ctx)
         // Resolve without the context: this thread must not touch AppContext.
         result->executablePath = ResolveFfmpegExecutablePath(nullptr);
         result->runnable = result->executablePath.has_value()
-            && IsFfmpegExecutableRunnable(*result->executablePath);
+            && IsFfmpegExecutableRunnable(*result->executablePath, [ctx]() { return ctx->shuttingDown.load(); });
         if (!PostOwnedAppMessage(ctx, WM_BEAN_FFMPEG_PROBE_COMPLETE, result)) {
             ctx->ffmpegProbeInFlight.store(false, std::memory_order_release);
         }

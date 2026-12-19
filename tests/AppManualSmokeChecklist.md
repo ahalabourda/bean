@@ -1,8 +1,8 @@
 # Application smoke checklist
 
-These checks cover behavior that the headless CTest suite cannot verify:
-Win32 message ordering, native controls, GDI resources, rendering, and
-shutdown while asynchronous work is active.
+The CTest suite covers selected hidden-window message contracts and simulated
+shutdown/cancellation. These checks cover interactive focus and message ordering,
+rendering, resource behavior, and shutdown with real OBS/media/network work.
 
 ## Startup and navigation
 
@@ -22,6 +22,11 @@ shutdown while asynchronous work is active.
 - Change theme, resize the window, close, and relaunch; verify the theme and
   dimensions persist.
 - Start and stop a manual recording.
+- During startup, verify the window remains responsive and Stop cancels the pending recording.
+- During an automatic run, press manual Start again; verify the run still stops after its END event.
+- Start monitoring with an empty Logs directory, then let WoW create its first combat log and begin a key.
+- Exercise an OBS output failure and confirm Bean leaves Recording and reports the failure.
+- Use non-ASCII recording/profile/image paths and verify recording, settings, metadata, and clips.
 - Close while a recording is active and verify the shutdown path completes.
 - Trigger Windows shutdown/restart behavior if available and verify Bean does
   not veto the session.
@@ -45,3 +50,7 @@ shutdown while asynchronous work is active.
 - Switch Retail/PTR detection while monitoring is active.
 - Close during an FFmpeg probe, clip export, YouTube operation, or recording
   reconciliation and verify the process exits without hanging or crashing.
+- Switch preview sources repeatedly while loading; close during loading and verify stale events do not change a newer source.
+- During custom-image resizing, edit width then height and verify both edits persist.
+- Relocate media and refresh; confirm metadata appears without modifying the media file.
+- Let FFmpeg retries run for an extended session and verify worker/handle counts stay bounded.

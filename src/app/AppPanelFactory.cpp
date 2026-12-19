@@ -26,52 +26,52 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
 
         ctx->statusTabButton = CreateWindowW(L"BUTTON", L"Status", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 20, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_STATUS), nullptr, nullptr);
         ctx->configurationTabButton = CreateWindowW(L"BUTTON", L"Config", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 58, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_CONFIGURATION), nullptr, nullptr);
-        ctx->chatPrivacyTabButton = CreateWindowW(L"BUTTON", L"Chat Blocker", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 96, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_CHAT_PRIVACY), nullptr, nullptr);
-        ctx->recordingsTabButton = CreateWindowW(L"BUTTON", L"Recordings", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 134, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_RECORDINGS), nullptr, nullptr);
-        ctx->clipsTabButton = CreateWindowW(L"BUTTON", L"Clipmaker", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 172, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_CLIPS), nullptr, nullptr);
-        ctx->youtubeTabButton = CreateWindowW(L"BUTTON", L"YouTube", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 210, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_YOUTUBE), nullptr, nullptr);
-        ctx->keybindsTabButton = CreateWindowW(L"BUTTON", L"Customize", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 248, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_KEYBINDS), nullptr, nullptr);
+        ctx->chatPrivacy.privacyTabButton = CreateWindowW(L"BUTTON", L"Chat Blocker", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 96, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_CHAT_PRIVACY), nullptr, nullptr);
+        ctx->recordings.tabButton = CreateWindowW(L"BUTTON", L"Recordings", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 134, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_RECORDINGS), nullptr, nullptr);
+        ctx->clips.tabButton = CreateWindowW(L"BUTTON", L"Clipmaker", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 172, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_CLIPS), nullptr, nullptr);
+        ctx->youtube.tabButton = CreateWindowW(L"BUTTON", L"YouTube", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 210, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_YOUTUBE), nullptr, nullptr);
+        ctx->keybinds.keybindsTabButton = CreateWindowW(L"BUTTON", L"Customize", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 248, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_KEYBINDS), nullptr, nullptr);
         ctx->aboutTabButton = CreateWindowW(L"BUTTON", L"About", WS_VISIBLE | WS_CHILD | BS_OWNERDRAW, navX, 286, navWidth, 32, mainWindow, reinterpret_cast<HMENU>(IDC_TAB_ABOUT), nullptr, nullptr);
 
         EnsureThemeResources();
         ctx->statusPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_VISIBLE | WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
         ctx->recorderPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
-        ctx->chatPrivacyPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
-        ctx->recordingsPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
-        ctx->youtubePanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
-        ctx->clipsPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
-        ctx->keybindsPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
+        ctx->chatPrivacy.privacyPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
+        ctx->recordings.panel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
+        ctx->youtube.panel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
+        ctx->clips.panel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
+        ctx->keybinds.keybindsPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
         ctx->aboutPanel = CreateWindowExW(WS_EX_CONTROLPARENT, L"STATIC", L"", WS_CHILD, panelX, panelY, panelWidth, panelHeight, mainWindow, nullptr, nullptr, nullptr);
 
         CreateWindowW(L"STATIC", L"Output Folder:", WS_VISIBLE | WS_CHILD, xLabel, y, labelWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_OUTPUT_LABEL), nullptr, nullptr);
-        ctx->outputEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_OUTPUT_EDIT, L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_TABSTOP, ctx);
+        ctx->configuration.outputEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_OUTPUT_EDIT, L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_TABSTOP, ctx);
         CreateWindowW(L"BUTTON", L"Browse", WS_VISIBLE | WS_CHILD | WS_TABSTOP, xButton, y, buttonWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_OUTPUT_BROWSE), nullptr, nullptr);
-        ctx->outputStatus = CreateWindowW(L"STATIC", L"X", WS_VISIBLE | WS_CHILD | SS_NOTIFY | SS_CENTER | SS_CENTERIMAGE, xStatus, y, 40, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_OUTPUT_STATUS), nullptr, nullptr);
+        ctx->configuration.outputStatus = CreateWindowW(L"STATIC", L"X", WS_VISIBLE | WS_CHILD | SS_NOTIFY | SS_CENTER | SS_CENTERIMAGE, xStatus, y, 40, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_OUTPUT_STATUS), nullptr, nullptr);
         y += rowSpacing;
 
         CreateWindowW(L"STATIC", L"WoW Install:", WS_VISIBLE | WS_CHILD, xLabel, y, labelWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_LOG_LABEL), nullptr, nullptr);
-        ctx->wowLogEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_LOG_EDIT, L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_TABSTOP, ctx);
+        ctx->configuration.wowLogEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_LOG_EDIT, L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_TABSTOP, ctx);
         CreateWindowW(L"BUTTON", L"Browse", WS_VISIBLE | WS_CHILD | WS_TABSTOP, xButton, y, buttonWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_LOG_BROWSE), nullptr, nullptr);
-        ctx->wowLogStatus = CreateWindowW(L"STATIC", L"X", WS_VISIBLE | WS_CHILD | SS_CENTER | SS_CENTERIMAGE, xStatus, y, 40, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_LOG_STATUS), nullptr, nullptr);
+        ctx->configuration.wowLogStatus = CreateWindowW(L"STATIC", L"X", WS_VISIBLE | WS_CHILD | SS_CENTER | SS_CENTERIMAGE, xStatus, y, 40, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_LOG_STATUS), nullptr, nullptr);
         y += rowSpacing;
 
         CreateWindowW(L"STATIC", L"Video Encoder:", WS_VISIBLE | WS_CHILD, xLabel, y, labelWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_ENCODER_LABEL), nullptr, nullptr);
-        ctx->encoderCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, xEdit, y, 230, 180, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_ENCODER_COMBO), nullptr, nullptr);
-        SendMessageW(ctx->encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GPU (Auto)"));
-        SendMessageW(ctx->encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"NVIDIA NVENC"));
-        SendMessageW(ctx->encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"AMD AMF"));
-        SendMessageW(ctx->encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Intel Quick Sync (QSV)"));
-        SendMessageW(ctx->encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"CPU x264"));
+        ctx->configuration.encoderCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, xEdit, y, 230, 180, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_ENCODER_COMBO), nullptr, nullptr);
+        SendMessageW(ctx->configuration.encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"GPU (Auto)"));
+        SendMessageW(ctx->configuration.encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"NVIDIA NVENC"));
+        SendMessageW(ctx->configuration.encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"AMD AMF"));
+        SendMessageW(ctx->configuration.encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Intel Quick Sync (QSV)"));
+        SendMessageW(ctx->configuration.encoderCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"CPU x264"));
         y += rowSpacing;
 
         CreateWindowW(L"STATIC", L"Video Quality:", WS_VISIBLE | WS_CHILD, xLabel, y, labelWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_PRESET_LABEL), nullptr, nullptr);
-        ctx->presetCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, xEdit, y, 180, 180, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_PRESET_COMBO), nullptr, nullptr);
-        SendMessageW(ctx->presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Ultra"));
-        SendMessageW(ctx->presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"High"));
-        SendMessageW(ctx->presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Medium"));
-        SendMessageW(ctx->presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Low"));
-        SendMessageW(ctx->presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Minimum"));
-        ctx->presetHelpIcon = CreateWindowW(
+        ctx->configuration.presetCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, xEdit, y, 180, 180, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_PRESET_COMBO), nullptr, nullptr);
+        SendMessageW(ctx->configuration.presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Ultra"));
+        SendMessageW(ctx->configuration.presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"High"));
+        SendMessageW(ctx->configuration.presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Medium"));
+        SendMessageW(ctx->configuration.presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Low"));
+        SendMessageW(ctx->configuration.presetCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Minimum"));
+        ctx->configuration.presetHelpIcon = CreateWindowW(
             L"STATIC",
             L"",
             WS_VISIBLE | WS_CHILD | SS_OWNERDRAW | SS_NOTIFY,
@@ -84,13 +84,13 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             nullptr,
             nullptr);
         CreateWindowW(L"STATIC", L"Container:", WS_VISIBLE | WS_CHILD, xLabel + 260, y, 80, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_CONTAINER_LABEL), nullptr, nullptr);
-        ctx->containerCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, xLabel + 346, y, 120, 120, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_CONTAINER_COMBO), nullptr, nullptr);
-        SendMessageW(ctx->containerCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"mkv"));
-        SendMessageW(ctx->containerCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"mp4"));
+        ctx->configuration.containerCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, xLabel + 346, y, 120, 120, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_CONTAINER_COMBO), nullptr, nullptr);
+        SendMessageW(ctx->configuration.containerCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"mkv"));
+        SendMessageW(ctx->configuration.containerCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"mp4"));
         y += rowSpacing;
 
         CreateWindowW(L"STATIC", L"Audio Capture:", WS_VISIBLE | WS_CHILD, xLabel, y, labelWidth, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_AUDIO_SCOPE_LABEL), nullptr, nullptr);
-        ctx->audioScopeCheck = CreateWindowW(
+        ctx->configuration.audioScopeCheck = CreateWindowW(
             L"BUTTON",
             L"WoW only",
             WS_VISIBLE | WS_CHILD | BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,
@@ -102,7 +102,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             reinterpret_cast<HMENU>(IDC_AUDIO_SCOPE_CHECK),
             nullptr,
             nullptr);
-        ctx->audioScopeWowDiscordRadio = CreateWindowW(
+        ctx->configuration.audioScopeWowDiscordRadio = CreateWindowW(
             L"BUTTON",
             L"WoW + Discord",
             WS_VISIBLE | WS_CHILD | BS_AUTORADIOBUTTON | WS_TABSTOP,
@@ -114,7 +114,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             reinterpret_cast<HMENU>(IDC_AUDIO_SCOPE_WOW_DISCORD_RADIO),
             nullptr,
             nullptr);
-        ctx->audioScopeAllRadio = CreateWindowW(
+        ctx->configuration.audioScopeAllRadio = CreateWindowW(
             L"BUTTON",
             L"All desktop audio",
             WS_VISIBLE | WS_CHILD | BS_AUTORADIOBUTTON | WS_TABSTOP,
@@ -126,10 +126,10 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             reinterpret_cast<HMENU>(IDC_AUDIO_SCOPE_ALL_RADIO),
             nullptr,
             nullptr);
-        SendMessageW(ctx->audioScopeCheck, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(ctx->configuration.audioScopeCheck, BM_SETCHECK, BST_CHECKED, 0);
         y += rowSpacing;
 
-        ctx->microphoneCheck = CreateWindowW(
+        ctx->configuration.microphoneCheck = CreateWindowW(
             L"BUTTON",
             L"Record local mic",
             WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -141,7 +141,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             reinterpret_cast<HMENU>(IDC_MICROPHONE_CHECK),
             nullptr,
             nullptr);
-        ctx->microphoneNoiseSuppressionCheck = CreateWindowW(
+        ctx->configuration.microphoneNoiseSuppressionCheck = CreateWindowW(
             L"BUTTON",
             L"Noise suppression",
             WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -154,7 +154,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             nullptr,
             nullptr);
         y += rowSpacing;
-        ctx->microphoneCombo = CreateWindowW(
+        ctx->configuration.microphoneCombo = CreateWindowW(
             L"COMBOBOX",
             L"",
             WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP,
@@ -168,7 +168,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             nullptr);
         y += rowSpacing;
         CreateWindowW(L"STATIC", L"Output Scale:", WS_VISIBLE | WS_CHILD, xLabel, y, 120, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_RECORDING_RESOLUTION_LABEL), nullptr, nullptr);
-        ctx->recordingResolutionCombo = CreateWindowW(
+        ctx->configuration.recordingResolutionCombo = CreateWindowW(
             L"COMBOBOX",
             L"",
             WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP,
@@ -182,14 +182,14 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             nullptr);
         y += rowSpacing;
         CreateWindowW(L"STATIC", L"FPS:", WS_VISIBLE | WS_CHILD, xLabel, y, 40, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_FPS_LABEL), nullptr, nullptr);
-        ctx->fpsEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_FPS_EDIT, L"60", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
+        ctx->configuration.fpsEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_FPS_EDIT, L"60", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
         y += rowSpacing;
 
         CreateWindowW(L"STATIC", L"Post-run tail (s):", WS_VISIBLE | WS_CHILD, xLabel, y, 104, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_POST_RUN_DELAY_LABEL), nullptr, nullptr);
-        ctx->postRunDelayEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_POST_RUN_DELAY_EDIT, L"30", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
-        ctx->postRunDelayHelpIcon = CreateWindowW(L"STATIC", L"", WS_VISIBLE | WS_CHILD | SS_OWNERDRAW | SS_NOTIFY, xLabel + 180, y + 2, 20, 20, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_POST_RUN_DELAY_HELP), nullptr, nullptr);
+        ctx->configuration.postRunDelayEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_POST_RUN_DELAY_EDIT, L"30", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
+        ctx->configuration.postRunDelayHelpIcon = CreateWindowW(L"STATIC", L"", WS_VISIBLE | WS_CHILD | SS_OWNERDRAW | SS_NOTIFY, xLabel + 180, y + 2, 20, 20, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_POST_RUN_DELAY_HELP), nullptr, nullptr);
         CreateWindowW(L"STATIC", L"Clip duration (s):", WS_VISIBLE | WS_CHILD, xLabel + 230, y, 116, rowHeight, ctx->recorderPanel, reinterpret_cast<HMENU>(IDC_CLIP_DURATION_LABEL), nullptr, nullptr);
-        ctx->clipDurationEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_CLIP_DURATION_EDIT, L"30", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
+        ctx->configuration.clipDurationEdit = CreateBeanTextBox(ctx->recorderPanel, IDC_CLIP_DURATION_EDIT, L"30", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
         y += sectionSpacing;
         CreateWindowW(
             L"STATIC",
@@ -209,7 +209,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             L"Customize global hotkeys and the visual appearance of Bean.",
             WS_VISIBLE | WS_CHILD,
             20, 20, 700, rowHeight,
-            ctx->keybindsPanel,
+            ctx->keybinds.keybindsPanel,
             reinterpret_cast<HMENU>(IDC_KEYBINDS_INFO),
             nullptr,
             nullptr);
@@ -218,7 +218,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             L"Theme:",
             WS_VISIBLE | WS_CHILD,
             20, 54, 120, rowHeight,
-            ctx->keybindsPanel,
+            ctx->keybinds.keybindsPanel,
             reinterpret_cast<HMENU>(IDC_CUSTOMIZE_THEME_LABEL),
             nullptr,
             nullptr);
@@ -228,7 +228,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS
                 | CBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP,
             150, 52, 280, 320,
-            ctx->keybindsPanel,
+            ctx->keybinds.keybindsPanel,
             reinterpret_cast<HMENU>(IDC_CUSTOMIZE_THEME_COMBO),
             nullptr,
             nullptr);
@@ -240,7 +240,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             L"Settings auto-save as you make changes.",
             WS_VISIBLE | WS_CHILD | SS_CENTER,
             20, 220, panelWidth - 40, rowHeight,
-            ctx->keybindsPanel,
+            ctx->keybinds.keybindsPanel,
             reinterpret_cast<HMENU>(IDC_KEYBINDS_AUTOSAVE_HINT),
             nullptr,
             nullptr);
@@ -253,23 +253,23 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
         for (int index = 0; index < 3; ++index) {
             const int rowY = 104 + index * 44;
             CreateWindowW(L"STATIC", keybindLabels[index], WS_VISIBLE | WS_CHILD,
-                20, rowY, 160, rowHeight, ctx->keybindsPanel,
+                20, rowY, 160, rowHeight, ctx->keybinds.keybindsPanel,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(labelIds[index])), nullptr, nullptr);
-            ctx->keybindValueLabels[static_cast<size_t>(index)] = CreateWindowW(
+            ctx->keybinds.keybindValueLabels[static_cast<size_t>(index)] = CreateWindowW(
                 L"STATIC", L"Unbound", WS_VISIBLE | WS_CHILD | SS_CENTER | SS_CENTERIMAGE,
-                190, rowY, 180, rowHeight, ctx->keybindsPanel,
+                190, rowY, 180, rowHeight, ctx->keybinds.keybindsPanel,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(valueIds[index])), nullptr, nullptr);
-            ctx->keybindRebindButtons[static_cast<size_t>(index)] = CreateWindowW(
+            ctx->keybinds.keybindRebindButtons[static_cast<size_t>(index)] = CreateWindowW(
                 L"BUTTON", L"Rebind", WS_VISIBLE | WS_CHILD | WS_TABSTOP,
-                390, rowY, 100, rowHeight + 2, ctx->keybindsPanel,
+                390, rowY, 100, rowHeight + 2, ctx->keybinds.keybindsPanel,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(rebindIds[index])), nullptr, nullptr);
-            ctx->keybindUnbindButtons[static_cast<size_t>(index)] = CreateWindowW(
+            ctx->keybinds.keybindUnbindButtons[static_cast<size_t>(index)] = CreateWindowW(
                 L"BUTTON", L"Unbind", WS_VISIBLE | WS_CHILD | WS_TABSTOP,
-                500, rowY, 100, rowHeight + 2, ctx->keybindsPanel,
+                500, rowY, 100, rowHeight + 2, ctx->keybinds.keybindsPanel,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(unbindIds[index])), nullptr, nullptr);
             CreateWindowW(
                 L"BUTTON", L"Reset", WS_VISIBLE | WS_CHILD | WS_TABSTOP,
-                610, rowY, 100, rowHeight + 2, ctx->keybindsPanel,
+                610, rowY, 100, rowHeight + 2, ctx->keybinds.keybindsPanel,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(resetIds[index])), nullptr, nullptr);
         }
         y += rowSpacing;
@@ -423,7 +423,7 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             nullptr,
             nullptr);
 
-        ctx->chatBlockerEnabledCheck = CreateWindowW(
+        ctx->chatPrivacy.blockerEnabledCheck = CreateWindowW(
             L"BUTTON",
             L"Enable Chat Blocker",
             WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -431,12 +431,12 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             20,
             240,
             rowHeight,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_ENABLED_CHECK),
             nullptr,
             nullptr);
-        CreateWindowW(L"STATIC", L"Image:", WS_VISIBLE | WS_CHILD, 20, 52, 96, rowHeight, ctx->chatPrivacyPanel, nullptr, nullptr, nullptr);
-        ctx->chatBlockerImageBlankRadio = CreateWindowW(
+        CreateWindowW(L"STATIC", L"Image:", WS_VISIBLE | WS_CHILD, 20, 52, 96, rowHeight, ctx->chatPrivacy.privacyPanel, nullptr, nullptr, nullptr);
+        ctx->chatPrivacy.blockerImageBlankRadio = CreateWindowW(
             L"BUTTON",
             L"Blank",
             WS_VISIBLE | WS_CHILD | BS_AUTORADIOBUTTON | WS_TABSTOP,
@@ -444,11 +444,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             52,
             104,
             rowHeight,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_IMAGE_BLANK_RADIO),
             nullptr,
             nullptr);
-        ctx->chatBlockerImageCustomRadio = CreateWindowW(
+        ctx->chatPrivacy.blockerImageCustomRadio = CreateWindowW(
             L"BUTTON",
             L"Custom",
             WS_VISIBLE | WS_CHILD | BS_AUTORADIOBUTTON | WS_TABSTOP,
@@ -456,11 +456,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             52,
             104,
             rowHeight,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_IMAGE_CUSTOM_RADIO),
             nullptr,
             nullptr);
-        SendMessageW(ctx->chatBlockerImageBlankRadio, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(ctx->chatPrivacy.blockerImageBlankRadio, BM_SETCHECK, BST_CHECKED, 0);
         CreateWindowW(
             L"STATIC",
             L"Library:",
@@ -469,11 +469,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             88,
             96,
             rowHeight,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_IMAGE_LIBRARY_LABEL),
             nullptr,
             nullptr);
-        ctx->chatBlockerImageImportButton = CreateWindowW(
+        ctx->chatPrivacy.blockerImageImportButton = CreateWindowW(
             L"BUTTON",
             L"Import",
             WS_VISIBLE | WS_CHILD | WS_TABSTOP,
@@ -481,11 +481,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             52,
             78,
             rowHeight + 4,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_IMAGE_IMPORT_BUTTON),
             nullptr,
             nullptr);
-        ctx->chatBlockerImageOpenFolderButton = CreateWindowW(
+        ctx->chatPrivacy.blockerImageOpenFolderButton = CreateWindowW(
             L"BUTTON",
             L"Open Folder",
             WS_VISIBLE | WS_CHILD | WS_TABSTOP,
@@ -493,11 +493,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             52,
             108,
             rowHeight + 4,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_IMAGE_OPEN_FOLDER_BUTTON),
             nullptr,
             nullptr);
-        ctx->chatBlockerImageCombo = CreateWindowW(
+        ctx->chatPrivacy.blockerImageCombo = CreateWindowW(
             L"COMBOBOX",
             L"",
             WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP,
@@ -505,23 +505,23 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             88,
             464,
             180,
-            ctx->chatPrivacyPanel,
+            ctx->chatPrivacy.privacyPanel,
             reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_IMAGE_COMBO),
             nullptr,
             nullptr);
-        CreateWindowW(L"STATIC", L"Width:", WS_VISIBLE | WS_CHILD, 20, 122, 120, rowHeight, ctx->chatPrivacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_WIDTH_LABEL), nullptr, nullptr);
-        ctx->chatBlockerWidthEdit = CreateBeanTextBox(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_WIDTH_EDIT, L"500", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
-        CreateWindowW(L"STATIC", L"Height:", WS_VISIBLE | WS_CHILD, 238, 122, 120, rowHeight, ctx->chatPrivacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_HEIGHT_LABEL), nullptr, nullptr);
-        ctx->chatBlockerHeightEdit = CreateBeanTextBox(ctx->chatPrivacyPanel, IDC_CHAT_BLOCKER_HEIGHT_EDIT, L"300", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
-        CreateWindowW(L"STATIC", L"Anchor Corner:", WS_VISIBLE | WS_CHILD, 20, 156, 110, rowHeight, ctx->chatPrivacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_ANCHOR_LABEL), nullptr, nullptr);
-        ctx->chatBlockerAnchorCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, 134, 156, 180, 120, ctx->chatPrivacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_ANCHOR_COMBO), nullptr, nullptr);
-        SendMessageW(ctx->chatBlockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bottom Left"));
-        SendMessageW(ctx->chatBlockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bottom Right"));
-        SendMessageW(ctx->chatBlockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top Left"));
-        SendMessageW(ctx->chatBlockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top Right"));
-        SendMessageW(ctx->chatBlockerAnchorCombo, CB_SETCURSEL, 0, 0);
-        CreateWindowW(L"STATIC", L"WoW Live Preview (overlay area marks chat blocker):", WS_VISIBLE | WS_CHILD, 20, 194, 720, rowHeight, ctx->chatPrivacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_PREVIEW_LABEL), nullptr, nullptr);
-        ctx->chatPreview = CreateWindowW(L"STATIC", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | SS_OWNERDRAW, 20, 222, 740, 222, ctx->chatPrivacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_PREVIEW), nullptr, nullptr);
+        CreateWindowW(L"STATIC", L"Width:", WS_VISIBLE | WS_CHILD, 20, 122, 120, rowHeight, ctx->chatPrivacy.privacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_WIDTH_LABEL), nullptr, nullptr);
+        ctx->chatPrivacy.blockerWidthEdit = CreateBeanTextBox(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_WIDTH_EDIT, L"500", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
+        CreateWindowW(L"STATIC", L"Height:", WS_VISIBLE | WS_CHILD, 238, 122, 120, rowHeight, ctx->chatPrivacy.privacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_HEIGHT_LABEL), nullptr, nullptr);
+        ctx->chatPrivacy.blockerHeightEdit = CreateBeanTextBox(ctx->chatPrivacy.privacyPanel, IDC_CHAT_BLOCKER_HEIGHT_EDIT, L"300", WS_VISIBLE | WS_CHILD | ES_NUMBER | WS_TABSTOP, ctx);
+        CreateWindowW(L"STATIC", L"Anchor Corner:", WS_VISIBLE | WS_CHILD, 20, 156, 110, rowHeight, ctx->chatPrivacy.privacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_ANCHOR_LABEL), nullptr, nullptr);
+        ctx->chatPrivacy.blockerAnchorCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP, 134, 156, 180, 120, ctx->chatPrivacy.privacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_BLOCKER_ANCHOR_COMBO), nullptr, nullptr);
+        SendMessageW(ctx->chatPrivacy.blockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bottom Left"));
+        SendMessageW(ctx->chatPrivacy.blockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bottom Right"));
+        SendMessageW(ctx->chatPrivacy.blockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top Left"));
+        SendMessageW(ctx->chatPrivacy.blockerAnchorCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top Right"));
+        SendMessageW(ctx->chatPrivacy.blockerAnchorCombo, CB_SETCURSEL, 0, 0);
+        CreateWindowW(L"STATIC", L"WoW Live Preview (overlay area marks chat blocker):", WS_VISIBLE | WS_CHILD, 20, 194, 720, rowHeight, ctx->chatPrivacy.privacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_PREVIEW_LABEL), nullptr, nullptr);
+        ctx->chatPrivacy.preview = CreateWindowW(L"STATIC", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | SS_OWNERDRAW, 20, 222, 740, 222, ctx->chatPrivacy.privacyPanel, reinterpret_cast<HMENU>(IDC_CHAT_PREVIEW), nullptr, nullptr);
 
         CreateWindowW(L"STATIC", L"Status:", WS_VISIBLE | WS_CHILD, xLabel, y, 60, rowHeight, ctx->statusPanel, reinterpret_cast<HMENU>(IDC_STATUS_LABEL), nullptr, nullptr);
         ctx->statusText = CreateBeanTextBox(
@@ -555,24 +555,24 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             nullptr,
             nullptr);
 
-        ctx->recordingsLabel = CreateWindowW(L"STATIC", L"Folder:", WS_VISIBLE | WS_CHILD, 20, 20, 740, rowHeight, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_LABEL), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Refresh", WS_VISIBLE | WS_CHILD, 20, 52, 100, rowHeight + 4, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_REFRESH), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Open Folder", WS_VISIBLE | WS_CHILD, 130, 52, 120, rowHeight + 4, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_OPEN_FOLDER), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Open DB Folder", WS_VISIBLE | WS_CHILD, 260, 52, 130, rowHeight + 4, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_OPEN_DB_FOLDER), nullptr, nullptr);
-        ctx->recordingsList = CreateBeanFileList(
-            ctx->recordingsPanel,
+        ctx->recordings.label = CreateWindowW(L"STATIC", L"Folder:", WS_VISIBLE | WS_CHILD, 20, 20, 740, rowHeight, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_LABEL), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Refresh", WS_VISIBLE | WS_CHILD, 20, 52, 100, rowHeight + 4, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_REFRESH), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Open Folder", WS_VISIBLE | WS_CHILD, 130, 52, 120, rowHeight + 4, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_OPEN_FOLDER), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Open DB Folder", WS_VISIBLE | WS_CHILD, 260, 52, 130, rowHeight + 4, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_OPEN_DB_FOLDER), nullptr, nullptr);
+        ctx->recordings.list = CreateBeanFileList(
+            ctx->recordings.panel,
             IDC_RECORDINGS_LIST,
             ctx,
             BeanFileListKind::Recordings);
-        ctx->recordingsInfoLabel = CreateWindowW(L"STATIC", L"Characters", WS_VISIBLE | WS_CHILD, 532, 90, 228, rowHeight, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_INFO_LABEL), nullptr, nullptr);
-        ctx->recordingsInfoText = CreateBeanFileList(
-            ctx->recordingsPanel,
+        ctx->recordings.infoLabel = CreateWindowW(L"STATIC", L"Characters", WS_VISIBLE | WS_CHILD, 532, 90, 228, rowHeight, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_INFO_LABEL), nullptr, nullptr);
+        ctx->recordings.infoText = CreateBeanFileList(
+            ctx->recordings.panel,
             IDC_RECORDINGS_INFO_TEXT,
             ctx,
             BeanFileListKind::Participants);
 
-        CreateWindowW(L"STATIC", L"Type", WS_VISIBLE | WS_CHILD, 532, 344, 228, rowHeight, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TYPE_LABEL), nullptr, nullptr);
-        ctx->recordingsFilterTypeManualCheck = CreateWindowW(
+        CreateWindowW(L"STATIC", L"Type", WS_VISIBLE | WS_CHILD, 532, 344, 228, rowHeight, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TYPE_LABEL), nullptr, nullptr);
+        ctx->recordings.filterTypeManualCheck = CreateWindowW(
             L"BUTTON",
             L"Manual",
             WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -580,11 +580,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             368,
             108,
             rowHeight,
-            ctx->recordingsPanel,
+            ctx->recordings.panel,
             reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TYPE_MANUAL),
             nullptr,
             nullptr);
-        ctx->recordingsFilterTypeMythicCheck = CreateWindowW(
+        ctx->recordings.filterTypeMythicCheck = CreateWindowW(
             L"BUTTON",
             L"M+",
             WS_VISIBLE | WS_CHILD | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -592,11 +592,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             368,
             108,
             rowHeight,
-            ctx->recordingsPanel,
+            ctx->recordings.panel,
             reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TYPE_MYTHIC),
             nullptr,
             nullptr);
-        ctx->recordingsFilterTypeRaidCheck = CreateWindowW(
+        ctx->recordings.filterTypeRaidCheck = CreateWindowW(
             L"BUTTON",
             L"Raid",
             WS_VISIBLE | WS_CHILD | WS_DISABLED | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -604,11 +604,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             394,
             108,
             rowHeight,
-            ctx->recordingsPanel,
+            ctx->recordings.panel,
             reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TYPE_RAID),
             nullptr,
             nullptr);
-        ctx->recordingsFilterTypePvpCheck = CreateWindowW(
+        ctx->recordings.filterTypePvpCheck = CreateWindowW(
             L"BUTTON",
             L"PvP",
             WS_VISIBLE | WS_CHILD | WS_DISABLED | BS_AUTOCHECKBOX | WS_TABSTOP,
@@ -616,16 +616,16 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             394,
             108,
             rowHeight,
-            ctx->recordingsPanel,
+            ctx->recordings.panel,
             reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TYPE_PVP),
             nullptr,
             nullptr);
-        SendMessageW(ctx->recordingsFilterTypeManualCheck, BM_SETCHECK, BST_CHECKED, 0);
-        SendMessageW(ctx->recordingsFilterTypeMythicCheck, BM_SETCHECK, BST_CHECKED, 0);
-        SendMessageW(ctx->recordingsFilterTypeRaidCheck, BM_SETCHECK, BST_UNCHECKED, 0);
-        SendMessageW(ctx->recordingsFilterTypePvpCheck, BM_SETCHECK, BST_UNCHECKED, 0);
-        CreateWindowW(L"STATIC", L"Timed", WS_VISIBLE | WS_CHILD, 532, 428, 228, rowHeight, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TIMED_LABEL), nullptr, nullptr);
-        ctx->recordingsFilterTimedCombo = CreateWindowW(
+        SendMessageW(ctx->recordings.filterTypeManualCheck, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(ctx->recordings.filterTypeMythicCheck, BM_SETCHECK, BST_CHECKED, 0);
+        SendMessageW(ctx->recordings.filterTypeRaidCheck, BM_SETCHECK, BST_UNCHECKED, 0);
+        SendMessageW(ctx->recordings.filterTypePvpCheck, BM_SETCHECK, BST_UNCHECKED, 0);
+        CreateWindowW(L"STATIC", L"Timed", WS_VISIBLE | WS_CHILD, 532, 428, 228, rowHeight, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TIMED_LABEL), nullptr, nullptr);
+        ctx->recordings.filterTimedCombo = CreateWindowW(
             L"COMBOBOX",
             L"",
             WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP,
@@ -633,60 +633,60 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             452,
             228,
             120,
-            ctx->recordingsPanel,
+            ctx->recordings.panel,
             reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_TIMED_COMBO),
             nullptr,
             nullptr);
-        SendMessageW(ctx->recordingsFilterTimedCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Any"));
-        SendMessageW(ctx->recordingsFilterTimedCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Timed"));
-        SendMessageW(ctx->recordingsFilterTimedCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Depleted"));
-        SendMessageW(ctx->recordingsFilterTimedCombo, CB_SETCURSEL, 0, 0);
-        CreateWindowW(L"STATIC", L"Key level", WS_VISIBLE | WS_CHILD, 532, 486, 228, rowHeight, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_KEY_LABEL), nullptr, nullptr);
-        ctx->recordingsFilterKeyEdit = CreateBeanTextBox(
-            ctx->recordingsPanel,
+        SendMessageW(ctx->recordings.filterTimedCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Any"));
+        SendMessageW(ctx->recordings.filterTimedCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Timed"));
+        SendMessageW(ctx->recordings.filterTimedCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Depleted"));
+        SendMessageW(ctx->recordings.filterTimedCombo, CB_SETCURSEL, 0, 0);
+        CreateWindowW(L"STATIC", L"Key level", WS_VISIBLE | WS_CHILD, 532, 486, 228, rowHeight, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_KEY_LABEL), nullptr, nullptr);
+        ctx->recordings.filterKeyEdit = CreateBeanTextBox(
+            ctx->recordings.panel,
             IDC_RECORDINGS_FILTER_KEY_EDIT,
             L"",
             WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_TABSTOP,
             ctx);
-        CreateWindowW(L"STATIC", L"Names", WS_VISIBLE | WS_CHILD, 532, 534, 228, rowHeight, ctx->recordingsPanel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_CHARS_LABEL), nullptr, nullptr);
-        ctx->recordingsFilterCharsEdit = CreateBeanTextBox(
-            ctx->recordingsPanel,
+        CreateWindowW(L"STATIC", L"Names", WS_VISIBLE | WS_CHILD, 532, 534, 228, rowHeight, ctx->recordings.panel, reinterpret_cast<HMENU>(IDC_RECORDINGS_FILTER_CHARS_LABEL), nullptr, nullptr);
+        ctx->recordings.filterCharsEdit = CreateBeanTextBox(
+            ctx->recordings.panel,
             IDC_RECORDINGS_FILTER_CHARS_EDIT,
             L"",
             WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | WS_TABSTOP,
             ctx);
 
-        ctx->youtubeLabel = CreateWindowW(L"STATIC", L"Recordings and clips:", WS_VISIBLE | WS_CHILD, 20, 58, 740, rowHeight, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_LABEL), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Refresh", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 664, 57, 96, rowHeight + 4, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_REFRESH), nullptr, nullptr);
-        ctx->youtubeMediaList = CreateBeanFileList(
-            ctx->youtubePanel,
+        ctx->youtube.label = CreateWindowW(L"STATIC", L"Recordings and clips:", WS_VISIBLE | WS_CHILD, 20, 58, 740, rowHeight, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_LABEL), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Refresh", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 664, 57, 96, rowHeight + 4, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_REFRESH), nullptr, nullptr);
+        ctx->youtube.mediaList = CreateBeanFileList(
+            ctx->youtube.panel,
             IDC_YOUTUBE_MEDIA_LIST,
             ctx,
             BeanFileListKind::YouTube);
 
-        ctx->youtubeLinkButton = CreateWindowW(L"BUTTON", L"Link YouTube", WS_VISIBLE | WS_CHILD, 540, 20, 110, rowHeight + 4, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_LINK_BUTTON), nullptr, nullptr);
-        ctx->youtubeUnlinkButton = CreateWindowW(L"BUTTON", L"Unlink Account", WS_CHILD, 652, 20, 108, rowHeight + 4, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_BUTTON), nullptr, nullptr);
-        ctx->youtubeUnlinkConfirmLabel = CreateWindowW(L"STATIC", L"You sure?", WS_CHILD, 540, 50, 100, rowHeight, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_CONFIRM_LABEL), nullptr, nullptr);
-        ctx->youtubeUnlinkYesButton = CreateWindowW(L"BUTTON", L"Yes", WS_CHILD, 644, 48, 54, rowHeight + 4, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_YES_BUTTON), nullptr, nullptr);
-        ctx->youtubeUnlinkNoButton = CreateWindowW(L"BUTTON", L"No", WS_CHILD, 702, 48, 54, rowHeight + 4, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_NO_BUTTON), nullptr, nullptr);
-        ctx->youtubeLinkStatus = CreateWindowW(L"STATIC", L"Not linked", WS_VISIBLE | WS_CHILD | SS_OWNERDRAW, 540, 50, 24, rowHeight, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_LINK_STATUS), nullptr, nullptr);
-        ctx->youtubeAccountLabel = CreateWindowW(L"STATIC", L"YouTube Account:", WS_VISIBLE | WS_CHILD, 20, 20, 500, rowHeight, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_ACCOUNT_LABEL), nullptr, nullptr);
-        ctx->youtubeAccountLink = CreateWindowW(L"BUTTON", L"", WS_CHILD | WS_TABSTOP | BS_OWNERDRAW, 170, 16, 350, rowHeight + 8, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_ACCOUNT_LINK), nullptr, nullptr);
+        ctx->youtube.linkButton = CreateWindowW(L"BUTTON", L"Link YouTube", WS_VISIBLE | WS_CHILD, 540, 20, 110, rowHeight + 4, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_LINK_BUTTON), nullptr, nullptr);
+        ctx->youtube.unlinkButton = CreateWindowW(L"BUTTON", L"Unlink Account", WS_CHILD, 652, 20, 108, rowHeight + 4, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_BUTTON), nullptr, nullptr);
+        ctx->youtube.unlinkConfirmLabel = CreateWindowW(L"STATIC", L"You sure?", WS_CHILD, 540, 50, 100, rowHeight, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_CONFIRM_LABEL), nullptr, nullptr);
+        ctx->youtube.unlinkYesButton = CreateWindowW(L"BUTTON", L"Yes", WS_CHILD, 644, 48, 54, rowHeight + 4, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_YES_BUTTON), nullptr, nullptr);
+        ctx->youtube.unlinkNoButton = CreateWindowW(L"BUTTON", L"No", WS_CHILD, 702, 48, 54, rowHeight + 4, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UNLINK_NO_BUTTON), nullptr, nullptr);
+        ctx->youtube.linkStatus = CreateWindowW(L"STATIC", L"Not linked", WS_VISIBLE | WS_CHILD | SS_OWNERDRAW, 540, 50, 24, rowHeight, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_LINK_STATUS), nullptr, nullptr);
+        ctx->youtube.accountLabel = CreateWindowW(L"STATIC", L"YouTube Account:", WS_VISIBLE | WS_CHILD, 20, 20, 500, rowHeight, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_ACCOUNT_LABEL), nullptr, nullptr);
+        ctx->youtube.accountLink = CreateWindowW(L"BUTTON", L"", WS_CHILD | WS_TABSTOP | BS_OWNERDRAW, 170, 16, 350, rowHeight + 8, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_ACCOUNT_LINK), nullptr, nullptr);
 
-        CreateWindowW(L"STATIC", L"Title:", WS_VISIBLE | WS_CHILD, 20, 20, 120, rowHeight, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_TITLE_LABEL), nullptr, nullptr);
-        ctx->youtubeTitleEdit = CreateBeanTextBox(ctx->youtubePanel, IDC_YOUTUBE_TITLE_EDIT, L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL, ctx);
-        CreateWindowW(L"STATIC", L"Visibility:", WS_VISIBLE | WS_CHILD, 540, 20, 70, rowHeight, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_PRIVACY_LABEL), nullptr, nullptr);
-        ctx->youtubePrivacyCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS, 612, 20, 148, 120, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_PRIVACY_COMBO), nullptr, nullptr);
-        SendMessageW(ctx->youtubePrivacyCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"private"));
-        SendMessageW(ctx->youtubePrivacyCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"unlisted"));
-        SendMessageW(ctx->youtubePrivacyCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"public"));
-        SendMessageW(ctx->youtubePrivacyCombo, CB_SETCURSEL, 0, 0);
-        SendMessageW(ctx->youtubePrivacyCombo, CB_SETMINVISIBLE, 8, 0);
-        ctx->youtubeUploadButton = CreateWindowW(L"BUTTON", L"Upload to YouTube", WS_VISIBLE | WS_CHILD, 540, 424, 220, rowHeight + 4, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UPLOAD_BUTTON), nullptr, nullptr);
-        ctx->youtubeUploadProgress = CreateWindowW(PROGRESS_CLASSW, L"", WS_VISIBLE | WS_CHILD, 20, 426, 500, 20, ctx->youtubePanel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UPLOAD_PROGRESS), nullptr, nullptr);
-        SendMessageW(ctx->youtubeUploadProgress, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
-        SendMessageW(ctx->youtubeUploadProgress, PBM_SETPOS, 0, 0);
-        ctx->youtubeUploadStatus = CreateWindowW(
+        CreateWindowW(L"STATIC", L"Title:", WS_VISIBLE | WS_CHILD, 20, 20, 120, rowHeight, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_TITLE_LABEL), nullptr, nullptr);
+        ctx->youtube.titleEdit = CreateBeanTextBox(ctx->youtube.panel, IDC_YOUTUBE_TITLE_EDIT, L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL, ctx);
+        CreateWindowW(L"STATIC", L"Visibility:", WS_VISIBLE | WS_CHILD, 540, 20, 70, rowHeight, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_PRIVACY_LABEL), nullptr, nullptr);
+        ctx->youtube.privacyCombo = CreateWindowW(L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS, 612, 20, 148, 120, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_PRIVACY_COMBO), nullptr, nullptr);
+        SendMessageW(ctx->youtube.privacyCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"private"));
+        SendMessageW(ctx->youtube.privacyCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"unlisted"));
+        SendMessageW(ctx->youtube.privacyCombo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"public"));
+        SendMessageW(ctx->youtube.privacyCombo, CB_SETCURSEL, 0, 0);
+        SendMessageW(ctx->youtube.privacyCombo, CB_SETMINVISIBLE, 8, 0);
+        ctx->youtube.uploadButton = CreateWindowW(L"BUTTON", L"Upload to YouTube", WS_VISIBLE | WS_CHILD, 540, 424, 220, rowHeight + 4, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UPLOAD_BUTTON), nullptr, nullptr);
+        ctx->youtube.uploadProgress = CreateWindowW(PROGRESS_CLASSW, L"", WS_VISIBLE | WS_CHILD, 20, 426, 500, 20, ctx->youtube.panel, reinterpret_cast<HMENU>(IDC_YOUTUBE_UPLOAD_PROGRESS), nullptr, nullptr);
+        SendMessageW(ctx->youtube.uploadProgress, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
+        SendMessageW(ctx->youtube.uploadProgress, PBM_SETPOS, 0, 0);
+        ctx->youtube.uploadStatus = CreateWindowW(
             L"STATIC",
             L"No upload in progress.",
             WS_VISIBLE | WS_CHILD | SS_OWNERDRAW | SS_NOTIFY,
@@ -694,13 +694,13 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             448,
             740,
             rowHeight,
-            ctx->youtubePanel,
+            ctx->youtube.panel,
             reinterpret_cast<HMENU>(IDC_YOUTUBE_UPLOAD_STATUS),
             nullptr,
             nullptr);
 
-        CreateWindowW(L"STATIC", L"Source Recording:", WS_VISIBLE | WS_CHILD, 20, 20, 110, rowHeight, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_SOURCE_LABEL), nullptr, nullptr);
-        ctx->clipsSourceCombo = CreateWindowW(
+        CreateWindowW(L"STATIC", L"Source Recording:", WS_VISIBLE | WS_CHILD, 20, 20, 110, rowHeight, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_SOURCE_LABEL), nullptr, nullptr);
+        ctx->clips.sourceCombo = CreateWindowW(
             L"COMBOBOX",
             L"",
             WS_VISIBLE | WS_CHILD | WS_BORDER | CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_TABSTOP,
@@ -708,12 +708,12 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             20,
             520,
             360,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_SOURCE_COMBO),
             nullptr,
             nullptr);
-        CreateWindowW(L"BUTTON", L"Refresh", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 664, 19, 96, rowHeight + 4, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_REFRESH), nullptr, nullptr);
-        ctx->clipsVideoSurface = CreateWindowW(
+        CreateWindowW(L"BUTTON", L"Refresh", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 664, 19, 96, rowHeight + 4, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_REFRESH), nullptr, nullptr);
+        ctx->clips.videoSurface = CreateWindowW(
             ClipPreviewEngine::VideoHostWindowClass(),
             L"",
             WS_VISIBLE | WS_CHILD | WS_BORDER | WS_CLIPCHILDREN,
@@ -721,11 +721,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             56,
             740,
             264,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_VIDEO_SURFACE),
             nullptr,
             nullptr);
-        ctx->clipsPlayPauseButton = CreateWindowW(
+        ctx->clips.playPauseButton = CreateWindowW(
             L"BUTTON",
             L"Play",
             WS_VISIBLE | WS_CHILD | WS_TABSTOP,
@@ -733,11 +733,11 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             330,
             90,
             rowHeight + 4,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_PLAY_PAUSE),
             nullptr,
             nullptr);
-        ctx->clipsTimeline = CreateWindowW(
+        ctx->clips.timeline = CreateWindowW(
             L"STATIC",
             L"",
             WS_VISIBLE | WS_CHILD | SS_OWNERDRAW | SS_NOTIFY,
@@ -745,13 +745,13 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             332,
             496,
             rowHeight,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_TIMELINE),
             nullptr,
             nullptr);
-        if (ctx->clipsTimeline) {
+        if (ctx->clips.timeline) {
         }
-        ctx->clipsPositionText = CreateWindowW(
+        ctx->clips.positionText = CreateWindowW(
             L"STATIC",
             L"00:00:00 / 00:00:00",
             WS_VISIBLE | WS_CHILD | SS_LEFTNOWORDWRAP,
@@ -759,12 +759,12 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             332,
             228,
             rowHeight,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_POSITION_TEXT),
             nullptr,
             nullptr);
-        CreateWindowW(L"STATIC", L"Volume:", WS_VISIBLE | WS_CHILD, 20, 364, 60, rowHeight, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_VOLUME_LABEL), nullptr, nullptr);
-        ctx->clipsVolumeSlider = CreateWindowW(
+        CreateWindowW(L"STATIC", L"Volume:", WS_VISIBLE | WS_CHILD, 20, 364, 60, rowHeight, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_VOLUME_LABEL), nullptr, nullptr);
+        ctx->clips.volumeSlider = CreateWindowW(
             L"STATIC",
             L"",
             WS_VISIBLE | WS_CHILD | SS_OWNERDRAW | SS_NOTIFY,
@@ -772,32 +772,32 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             364,
             168,
             rowHeight,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_VOLUME_SLIDER),
             nullptr,
             nullptr);
-        if (ctx->clipsVolumeSlider) {
+        if (ctx->clips.volumeSlider) {
         }
-        CreateWindowW(L"STATIC", L"Start:", WS_VISIBLE | WS_CHILD, 20, 398, 50, rowHeight, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_START_LABEL), nullptr, nullptr);
-        ctx->clipsStartEdit = CreateBeanTextBox(
-            ctx->clipsPanel,
+        CreateWindowW(L"STATIC", L"Start:", WS_VISIBLE | WS_CHILD, 20, 398, 50, rowHeight, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_START_LABEL), nullptr, nullptr);
+        ctx->clips.startEdit = CreateBeanTextBox(
+            ctx->clips.panel,
             IDC_CLIPS_START_EDIT,
             L"00:00",
             WS_VISIBLE | WS_CHILD | WS_TABSTOP,
             ctx);
-        CreateWindowW(L"BUTTON", L"Set Start", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 156, 397, 94, rowHeight + 4, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_SET_START), nullptr, nullptr);
-        CreateWindowW(L"STATIC", L"End:", WS_VISIBLE | WS_CHILD, 268, 398, 40, rowHeight, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_END_LABEL), nullptr, nullptr);
-        ctx->clipsEndEdit = CreateBeanTextBox(
-            ctx->clipsPanel,
+        CreateWindowW(L"BUTTON", L"Set Start", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 156, 397, 94, rowHeight + 4, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_SET_START), nullptr, nullptr);
+        CreateWindowW(L"STATIC", L"End:", WS_VISIBLE | WS_CHILD, 268, 398, 40, rowHeight, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_END_LABEL), nullptr, nullptr);
+        ctx->clips.endEdit = CreateBeanTextBox(
+            ctx->clips.panel,
             IDC_CLIPS_END_EDIT,
             L"00:00",
             WS_VISIBLE | WS_CHILD | WS_TABSTOP,
             ctx);
-        CreateWindowW(L"BUTTON", L"Set End", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 394, 397, 94, rowHeight + 4, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_SET_END), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Export Clip (Fast)", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 20, 431, 150, rowHeight + 4, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_EXPORT), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Export Clip (Precise)", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 180, 431, 170, rowHeight + 4, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_EXPORT_PRECISE), nullptr, nullptr);
-        CreateWindowW(L"BUTTON", L"Open Folder", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 360, 431, 110, rowHeight + 4, ctx->clipsPanel, reinterpret_cast<HMENU>(IDC_CLIPS_OPEN_FOLDER), nullptr, nullptr);
-        ctx->clipsFfmpegWarning = CreateWindowW(
+        CreateWindowW(L"BUTTON", L"Set End", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 394, 397, 94, rowHeight + 4, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_SET_END), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Export Clip (Fast)", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 20, 431, 150, rowHeight + 4, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_EXPORT), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Export Clip (Precise)", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 180, 431, 170, rowHeight + 4, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_EXPORT_PRECISE), nullptr, nullptr);
+        CreateWindowW(L"BUTTON", L"Open Folder", WS_VISIBLE | WS_CHILD | WS_TABSTOP, 360, 431, 110, rowHeight + 4, ctx->clips.panel, reinterpret_cast<HMENU>(IDC_CLIPS_OPEN_FOLDER), nullptr, nullptr);
+        ctx->clips.ffmpegWarning = CreateWindowW(
             L"STATIC",
             L"FFmpeg is required to export clips.",
             WS_CHILD | SS_LEFT,
@@ -805,12 +805,12 @@ void CreateAppPanels(AppContext* ctx, HWND mainWindow)
             431,
             280,
             rowHeight + 4,
-            ctx->clipsPanel,
+            ctx->clips.panel,
             reinterpret_cast<HMENU>(IDC_CLIPS_FFMPEG_WARNING),
             nullptr,
             nullptr);
-        ctx->clipsTimelinePosition = 0;
-        ctx->clipsVolumePercent = 100;
+        ctx->clips.timelinePosition = 0;
+        ctx->clips.volumePercent = 100;
 
         const std::wstring versionText = std::wstring(L"v") + BEAN_APP_VERSION_W;
         CreateWindowW(L"STATIC", kAboutTitleText, WS_VISIBLE | WS_CHILD | SS_CENTER, 20, 24, 740, 28, ctx->aboutPanel, reinterpret_cast<HMENU>(IDC_ABOUT_TITLE_LABEL), nullptr, nullptr);

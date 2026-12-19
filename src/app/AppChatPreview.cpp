@@ -15,26 +15,26 @@ bool EnsureChatPreviewFrameBitmap(AppContext* ctx, HDC referenceDc, int width, i
     if (!ctx || !referenceDc || width <= 0 || height <= 0) {
         return false;
     }
-    if (ctx->chatPreviewFrameBitmap
-        && ctx->chatPreviewFrameWidth == width
-        && ctx->chatPreviewFrameHeight == height) {
+    if (ctx->chatPrivacy.previewFrameBitmap
+        && ctx->chatPrivacy.previewFrameWidth == width
+        && ctx->chatPrivacy.previewFrameHeight == height) {
         return true;
     }
 
-    if (ctx->chatPreviewFrameBitmap) {
-        DeleteObject(ctx->chatPreviewFrameBitmap);
-        ctx->chatPreviewFrameBitmap = nullptr;
+    if (ctx->chatPrivacy.previewFrameBitmap) {
+        DeleteObject(ctx->chatPrivacy.previewFrameBitmap);
+        ctx->chatPrivacy.previewFrameBitmap = nullptr;
     }
-    ctx->chatPreviewFrameWidth = 0;
-    ctx->chatPreviewFrameHeight = 0;
-    ctx->chatPreviewFrameValid = false;
+    ctx->chatPrivacy.previewFrameWidth = 0;
+    ctx->chatPrivacy.previewFrameHeight = 0;
+    ctx->chatPrivacy.previewFrameValid = false;
 
-    ctx->chatPreviewFrameBitmap = CreateCompatibleBitmap(referenceDc, width, height);
-    if (!ctx->chatPreviewFrameBitmap) {
+    ctx->chatPrivacy.previewFrameBitmap = CreateCompatibleBitmap(referenceDc, width, height);
+    if (!ctx->chatPrivacy.previewFrameBitmap) {
         return false;
     }
-    ctx->chatPreviewFrameWidth = width;
-    ctx->chatPreviewFrameHeight = height;
+    ctx->chatPrivacy.previewFrameWidth = width;
+    ctx->chatPrivacy.previewFrameHeight = height;
     return true;
 }
 
@@ -116,18 +116,18 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
 
     const bool previewPausedDuringRecording = ctx->isRecording;
     if (previewPausedDuringRecording) {
-        if (ctx->chatPreviewFrameBitmap) {
-            DeleteObject(ctx->chatPreviewFrameBitmap);
-            ctx->chatPreviewFrameBitmap = nullptr;
+        if (ctx->chatPrivacy.previewFrameBitmap) {
+            DeleteObject(ctx->chatPrivacy.previewFrameBitmap);
+            ctx->chatPrivacy.previewFrameBitmap = nullptr;
         }
-        ctx->chatPreviewFrameWidth = 0;
-        ctx->chatPreviewFrameHeight = 0;
-        ctx->chatPreviewFrameValid = false;
-        ctx->chatPreviewLastCaptureAt.reset();
+        ctx->chatPrivacy.previewFrameWidth = 0;
+        ctx->chatPrivacy.previewFrameHeight = 0;
+        ctx->chatPrivacy.previewFrameValid = false;
+        ctx->chatPrivacy.previewLastCaptureAt.reset();
     }
 
-    int sourceWidth = ctx->chatPreviewSourceWidth > 0 ? ctx->chatPreviewSourceWidth : 1920;
-    int sourceHeight = ctx->chatPreviewSourceHeight > 0 ? ctx->chatPreviewSourceHeight : 1080;
+    int sourceWidth = ctx->chatPrivacy.previewSourceWidth > 0 ? ctx->chatPrivacy.previewSourceWidth : 1920;
+    int sourceHeight = ctx->chatPrivacy.previewSourceHeight > 0 ? ctx->chatPrivacy.previewSourceHeight : 1080;
     if (!previewPausedDuringRecording) {
         if (const WowWindowUiInfo wow = FindWowWindowForUi(); wow.window) {
             RECT wowRect{};
@@ -136,8 +136,8 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
                 const int wowHeight = static_cast<int>(wowRect.bottom - wowRect.top);
                 sourceWidth = (std::max)(1, wowWidth);
                 sourceHeight = (std::max)(1, wowHeight);
-                ctx->chatPreviewSourceWidth = sourceWidth;
-                ctx->chatPreviewSourceHeight = sourceHeight;
+                ctx->chatPrivacy.previewSourceWidth = sourceWidth;
+                ctx->chatPrivacy.previewSourceHeight = sourceHeight;
             }
 
             const int safeSourceWidth = (std::max)(1, sourceWidth);
@@ -155,15 +155,15 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
                 content.top + (contentHeight - previewHeight) / 2 + previewHeight};
 
             const auto now = std::chrono::steady_clock::now();
-            const bool shouldCapture = !ctx->chatPreviewFrameValid
-                || !ctx->chatPreviewLastCaptureAt.has_value()
-                || (now - *ctx->chatPreviewLastCaptureAt) >= kChatPreviewCaptureInterval;
+            const bool shouldCapture = !ctx->chatPrivacy.previewFrameValid
+                || !ctx->chatPrivacy.previewLastCaptureAt.has_value()
+                || (now - *ctx->chatPrivacy.previewLastCaptureAt) >= kChatPreviewCaptureInterval;
             if (shouldCapture && !IsIconic(wow.window)
                 && EnsureChatPreviewFrameBitmap(ctx, paintDc, previewWidth, previewHeight)) {
                 HDC frameDc = CreateCompatibleDC(paintDc);
                 HGDIOBJ oldBitmap = nullptr;
                 if (frameDc) {
-                    oldBitmap = SelectObject(frameDc, ctx->chatPreviewFrameBitmap);
+                    oldBitmap = SelectObject(frameDc, ctx->chatPrivacy.previewFrameBitmap);
                     HDC scratchDc = CreateCompatibleDC(paintDc);
                     HBITMAP scratchBitmap = nullptr;
                     HGDIOBJ oldScratchBitmap = nullptr;
@@ -188,8 +188,8 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
                                     sourceHeight,
                                     SRCCOPY);
                                 if (copied) {
-                                    ctx->chatPreviewFrameValid = true;
-                                    ctx->chatPreviewLastCaptureAt = now;
+                                    ctx->chatPrivacy.previewFrameValid = true;
+                                    ctx->chatPrivacy.previewLastCaptureAt = now;
                                 }
                             }
                         }
@@ -242,11 +242,11 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
         return;
     }
 
-    if (ctx->chatPreviewFrameValid && ctx->chatPreviewFrameBitmap) {
+    if (ctx->chatPrivacy.previewFrameValid && ctx->chatPrivacy.previewFrameBitmap) {
         HDC frameDc = CreateCompatibleDC(paintDc);
         HGDIOBJ oldBitmap = nullptr;
         if (frameDc) {
-            oldBitmap = SelectObject(frameDc, ctx->chatPreviewFrameBitmap);
+            oldBitmap = SelectObject(frameDc, ctx->chatPrivacy.previewFrameBitmap);
             drewPreview = (BitBlt(
                 paintDc,
                 previewRect.left,
@@ -277,11 +277,11 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
         DrawTextW(paintDc, L"WoW preview unavailable", -1, &previewRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
 
-    const bool blockerEnabled = ctx->chatBlockerEnabledCheck
-        ? (SendMessageW(ctx->chatBlockerEnabledCheck, BM_GETCHECK, 0, 0) == BST_CHECKED)
-        : ctx->settings.chatBlockerEnabled;
-    const int blockerWidth = (std::max)(0, ctx->chatBlockerWidthEdit ? ReadIntControl(ctx->chatBlockerWidthEdit, ctx->settings.chatBlockerWidth) : ctx->settings.chatBlockerWidth);
-    const int blockerHeight = (std::max)(0, ctx->chatBlockerHeightEdit ? ReadIntControl(ctx->chatBlockerHeightEdit, ctx->settings.chatBlockerHeight) : ctx->settings.chatBlockerHeight);
+    const bool blockerEnabled = ctx->chatPrivacy.blockerEnabledCheck
+        ? (SendMessageW(ctx->chatPrivacy.blockerEnabledCheck, BM_GETCHECK, 0, 0) == BST_CHECKED)
+        : ctx->services.settings.chatBlockerEnabled;
+    const int blockerWidth = (std::max)(0, ctx->chatPrivacy.blockerWidthEdit ? ReadIntControl(ctx->chatPrivacy.blockerWidthEdit, ctx->services.settings.chatBlockerWidth) : ctx->services.settings.chatBlockerWidth);
+    const int blockerHeight = (std::max)(0, ctx->chatPrivacy.blockerHeightEdit ? ReadIntControl(ctx->chatPrivacy.blockerHeightEdit, ctx->services.settings.chatBlockerHeight) : ctx->services.settings.chatBlockerHeight);
     if (!blockerEnabled || blockerWidth <= 0 || blockerHeight <= 0) {
         presentAndCleanup();
         return;
@@ -290,8 +290,8 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
     const int scaledWidth = (std::max)(1, blockerWidth * previewWidth / safeSourceWidth);
     const int scaledHeight = (std::max)(1, blockerHeight * previewHeight / safeSourceHeight);
     int comboIndex = 0;
-    if (ctx->chatBlockerAnchorCombo) {
-        comboIndex = static_cast<int>(SendMessageW(ctx->chatBlockerAnchorCombo, CB_GETCURSEL, 0, 0));
+    if (ctx->chatPrivacy.blockerAnchorCombo) {
+        comboIndex = static_cast<int>(SendMessageW(ctx->chatPrivacy.blockerAnchorCombo, CB_GETCURSEL, 0, 0));
     }
     const auto anchor = ChatBlockerAnchorFromComboIndex(comboIndex);
 
@@ -334,15 +334,15 @@ void DrawChatPrivacyPreview(const DRAWITEMSTRUCT* drawInfo, AppContext* ctx)
         return;
     }
 
-    const bool useCustomBlockerImage = ctx->chatBlockerImageCustomRadio
-        ? (SendMessageW(ctx->chatBlockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED)
-        : ctx->settings.chatBlockerUseCustomImage;
+    const bool useCustomBlockerImage = ctx->chatPrivacy.blockerImageCustomRadio
+        ? (SendMessageW(ctx->chatPrivacy.blockerImageCustomRadio, BM_GETCHECK, 0, 0) == BST_CHECKED)
+        : ctx->services.settings.chatBlockerUseCustomImage;
 
     bool drewCustomImage = false;
     if (useCustomBlockerImage) {
         std::filesystem::path customImagePath = ResolveSelectedChatBlockerImagePath(ctx);
-        if (customImagePath.empty() && !ctx->settings.chatBlockerCustomImagePath.empty()) {
-            customImagePath = ctx->settings.chatBlockerCustomImagePath;
+        if (customImagePath.empty() && !ctx->services.settings.chatBlockerCustomImagePath.empty()) {
+            customImagePath = ctx->services.settings.chatBlockerCustomImagePath;
         }
         drewCustomImage = DrawChatBlockerImageOverlay(paintDc, blockerRect, customImagePath);
     }

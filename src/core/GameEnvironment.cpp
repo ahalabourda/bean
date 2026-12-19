@@ -22,17 +22,7 @@ using util::Trim;
 
 std::string GetEnvString(const char* name)
 {
-    char* value = nullptr;
-    std::size_t length = 0;
-    if (_dupenv_s(&value, &length, name) != 0 || value == nullptr || length == 0) {
-        if (value != nullptr) {
-            std::free(value);
-        }
-        return {};
-    }
-    std::string result(value);
-    std::free(value);
-    return result;
+    return bean::util::ToUtf8(bean::util::GetEnvironmentWide(bean::util::ToWide(name)));
 }
 
 bool DirectoryExists(const std::filesystem::path& path)

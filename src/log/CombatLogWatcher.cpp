@@ -1,3 +1,4 @@
+#include "util/Strings.h"
 #include "log/CombatLogWatcher.h"
 
 #include <windows.h>
@@ -29,7 +30,7 @@ bool IsCombatLogName(const std::filesystem::path& path)
     constexpr std::size_t kExpectedLength =
         kPrefix.size() + kDateDigits + 1 + kTimeDigits + kSuffix.size();
 
-    const auto name = path.filename().string();
+    const auto name = bean::util::ToUtf8(path.filename());
     if (name.size() != kExpectedLength) {
         return false;
     }
@@ -75,7 +76,7 @@ public:
     LogFileTail(const LogFileTail&) = delete;
     LogFileTail& operator=(const LogFileTail&) = delete;
 
-    bool Open(const std::filesystem::path& path, bool tailFromEnd)
+    bool Open(const std::filesystem::path& path, std::uintmax_t startOffset = 0)
     {
         Close();
 
@@ -109,13 +110,8 @@ public:
         buffer_.resize(kReadBufferBytes);
         pending_.clear();
 
-        std::uintmax_t startOffset = 0;
-        if (tailFromEnd) {
-            LARGE_INTEGER size{};
-            if (GetFileSizeEx(handle_, &size)) {
-                startOffset = static_cast<std::uintmax_t>(size.QuadPart);
-            }
-        }
+        LARGE_INTEGER size{};
+        if (GetFileSizeEx(handle_, &size) && startOffset > static_cast<std::uintmax_t>(size.QuadPart)) startOffset = 0;
         if (!Seek(startOffset)) {
             Close();
             return false;
@@ -152,6 +148,8 @@ public:
     {
         return offset_;
     }
+
+    std::uintmax_t ResumeOffset() const { return offset_ - pending_.size(); }
 
     bool IsSameFileOnDisk(const std::filesystem::path& candidate) const
     {
@@ -314,7 +312,13 @@ bool CombatLogWatcher::Start(LineCallback callback, std::string& error)
         return false;
     }
 
-    worker_ = std::thread([this, callback]() { RunLoop(callback); });
+    const auto initialFile = FindLatestLogFile();
+    std::error_code sizeError;
+    const auto initialOffset = initialFile.empty() ? 0 : std::filesystem::file_size(initialFile, sizeError);
+    { std::scoped_lock lock(debugMutex_); debugSnapshot_ = {}; }
+    worker_ = std::thread([this, callback, initialFile, initialOffset, sizeError]() {
+        RunLoop(callback, initialFile, sizeError ? 0 : initialOffset);
+    });
     return true;
 }
 
@@ -358,7 +362,9 @@ std::filesystem::path CombatLogWatcher::FindLatestLogFile() const
         return newestPath;
     }
 
-    for (const auto& entry : iterator) {
+    for (const std::filesystem::directory_iterator end; iterator != end; iterator.increment(ec)) {
+        if (ec) break;
+        const auto& entry = *iterator;
         std::error_code entryEc;
         if (!entry.is_regular_file(entryEc) || entryEc) {
             continue;
@@ -384,11 +390,12 @@ std::filesystem::path CombatLogWatcher::FindLatestLogFile() const
     return newestPath;
 }
 
-void CombatLogWatcher::RunLoop(const LineCallback& callback)
+void CombatLogWatcher::RunLoop(const LineCallback& callback, std::filesystem::path initialFile, std::uintmax_t initialOffset)
 {
     auto tail = std::make_unique<LogFileTail>();
     std::uint64_t truncationRecoveries = 0;
-    bool attachedBefore = false;
+    std::filesystem::path resumeFile = initialFile;
+    std::uintmax_t resumeOffset = initialOffset;
 
     // Fires on file create/delete/rename only. Write activity is deliberately
     // excluded: WoW appends constantly and would swamp the wait.
@@ -419,10 +426,8 @@ void CombatLogWatcher::RunLoop(const LineCallback& callback)
                 // antivirus scanner is still touching it, so keep tailing the
                 // current file until the replacement is actually open.
                 //
-                // First attach tails from the end to avoid replaying an old
-                // session. A later switch reads from the start, because that is
-                // a relaunch and the run may already be underway.
-                if (next->Open(latest, !attachedBefore)) {
+                // Resume the startup snapshot or a transient read failure; new files start at zero.
+                if (next->Open(latest, latest == resumeFile ? resumeOffset : 0)) {
                     if (tail->IsOpen()) {
                         // Final drain: on a crash these are the last lines
                         // written before the game died.
@@ -430,7 +435,7 @@ void CombatLogWatcher::RunLoop(const LineCallback& callback)
                         tail->Drain(callback, truncationRecoveries, ignoredReadError);
                     }
                     tail = std::move(next);
-                    attachedBefore = true;
+                    resumeFile.clear();
 
                     std::scoped_lock lock(debugMutex_);
                     debugSnapshot_.activeFile = tail->Path();
@@ -445,8 +450,9 @@ void CombatLogWatcher::RunLoop(const LineCallback& callback)
             bool readError = false;
             const auto delivered = tail->Drain(callback, truncationRecoveries, readError);
             if (readError) {
+                resumeFile = tail->Path();
+                resumeOffset = tail->ResumeOffset();
                 tail->Close();
-                attachedBefore = false;
                 rescanDirectory = true;
             }
 

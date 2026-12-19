@@ -46,6 +46,11 @@ struct RecordingConfig {
 int ResolveConstantQualityValueForPreset(const std::string& encoderPreset);
 int ResolveEstimatedVideoBitrateKbps(const RecordingConfig& config);
 
+struct RecorderEvent {
+    int code = 0;
+    std::string error;
+};
+
 class IRecorderEngine {
 public:
     virtual ~IRecorderEngine() = default;
@@ -56,6 +61,7 @@ public:
     virtual bool SetMicrophoneNoiseSuppressionEnabled(bool enabled, std::string& error) = 0;
     virtual bool IsRecording() const = 0;
     virtual std::string GetLastStartDiagnostics() const = 0;
+    virtual std::optional<RecorderEvent> PollEvent() { return std::nullopt; }
     virtual void Shutdown() {}
 };
 

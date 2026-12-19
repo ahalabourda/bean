@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -10,6 +11,7 @@ namespace bean::core {
 // should invoke this from a worker thread for large recording files.
 std::optional<std::string> ComputeFileSha256(
     const std::filesystem::path& path,
-    std::string& error);
+    std::string& error,
+    const std::function<bool()>& cancelled = {});
 
 } // namespace bean::core

@@ -143,13 +143,13 @@ std::filesystem::path ResolveStatusLogDirectory(const AppContext* ctx)
     if (!ctx) {
         return {};
     }
-    if (ctx->runRepository) {
-        const auto dbPath = ctx->runRepository->GetDatabasePath();
+    if (ctx->services.runRepository) {
+        const auto dbPath = ctx->services.runRepository->GetDatabasePath();
         if (!dbPath.empty()) {
             return dbPath.parent_path();
         }
     }
-    return ctx->settingsStore.GetConfigPath().parent_path();
+    return ctx->services.settingsStore.GetConfigPath().parent_path();
 }
 
 std::wstring InitializeStatusLogFile(AppContext* ctx)
@@ -185,28 +185,28 @@ void LogSessionDiagnostics(AppContext* ctx)
         return;
     }
     SetStatus(ctx, std::wstring(L"Session started: ") + VersionText());
-    SetStatus(ctx, std::wstring(L"Config file: ") + ctx->settingsStore.GetConfigPath().wstring());
-    if (ctx->runRepository) {
-        SetStatus(ctx, std::wstring(L"Run metadata DB: ") + ctx->runRepository->GetDatabasePath().wstring());
+    SetStatus(ctx, std::wstring(L"Config file: ") + ctx->services.settingsStore.GetConfigPath().wstring());
+    if (ctx->services.runRepository) {
+        SetStatus(ctx, std::wstring(L"Run metadata DB: ") + ctx->services.runRepository->GetDatabasePath().wstring());
     }
     if (!ctx->statusLogPath.empty()) {
         SetStatus(ctx, std::wstring(L"Status session log: ") + ctx->statusLogPath.wstring());
     }
 
-    const std::wstring recordingResolutionLabel = ctx->settings.recordingResolutionHeight == 0
+    const std::wstring recordingResolutionLabel = ctx->services.settings.recordingResolutionHeight == 0
         ? L"full"
-        : std::to_wstring(ctx->settings.recordingResolutionHeight) + L"p";
+        : std::to_wstring(ctx->services.settings.recordingResolutionHeight) + L"p";
     std::wostringstream capture;
     capture
-        << L"Capture settings: encoder=" << ToWide(ctx->settings.videoEncoder)
-        << L", quality=" << ToWide(ctx->settings.encoderPreset)
-        << L", container=" << ToWide(ctx->settings.videoContainer)
+        << L"Capture settings: encoder=" << ToWide(ctx->services.settings.videoEncoder)
+        << L", quality=" << ToWide(ctx->services.settings.encoderPreset)
+        << L", container=" << ToWide(ctx->services.settings.videoContainer)
         << L", recording-resolution=" << recordingResolutionLabel
-        << L"@" << ctx->settings.fps << L"fps"
-        << L", post-run tail=" << ctx->settings.postRunStopDelaySeconds << L"s"
-        << L", audio-scope=" << ToWide(bean::core::AudioCaptureScopeLabel(ctx->settings.audioCaptureScope))
-        << L", microphone=" << (ctx->settings.captureMicrophone ? L"yes" : L"no")
-        << L", mic-noise-suppression=" << (ctx->settings.microphoneNoiseSuppression ? L"yes" : L"no");
+        << L"@" << ctx->services.settings.fps << L"fps"
+        << L", post-run tail=" << ctx->services.settings.postRunStopDelaySeconds << L"s"
+        << L", audio-scope=" << ToWide(bean::core::AudioCaptureScopeLabel(ctx->services.settings.audioCaptureScope))
+        << L", microphone=" << (ctx->services.settings.captureMicrophone ? L"yes" : L"no")
+        << L", mic-noise-suppression=" << (ctx->services.settings.microphoneNoiseSuppression ? L"yes" : L"no");
     SetStatus(ctx, capture.str());
 
 #if defined(BEAN_ENABLE_LIBOBS) && BEAN_ENABLE_LIBOBS
@@ -220,25 +220,25 @@ void LogSessionDiagnostics(AppContext* ctx)
 
     SetStatus(
         ctx,
-        std::wstring(L"Paths: output=") + ctx->settings.outputDirectory.wstring()
-            + L", wow-install=" + ctx->settings.wowInstallDirectory.wstring());
+        std::wstring(L"Paths: output=") + ctx->services.settings.outputDirectory.wstring()
+            + L", wow-install=" + ctx->services.settings.wowInstallDirectory.wstring());
 
     std::wostringstream chatBlocker;
     chatBlocker
-        << L"Chat blocker: enabled=" << (ctx->settings.chatBlockerEnabled ? L"yes" : L"no")
-        << L", image=" << (ctx->settings.chatBlockerUseCustomImage ? L"custom" : L"blank")
-        << L", size=" << ctx->settings.chatBlockerWidth << L"x" << ctx->settings.chatBlockerHeight
-        << L", anchor=" << ChatBlockerAnchorLabel(ctx->settings.chatBlockerAnchor);
-    if (ctx->settings.chatBlockerUseCustomImage && !ctx->settings.chatBlockerCustomImagePath.empty()) {
-        chatBlocker << L", file=" << ctx->settings.chatBlockerCustomImagePath.wstring();
+        << L"Chat blocker: enabled=" << (ctx->services.settings.chatBlockerEnabled ? L"yes" : L"no")
+        << L", image=" << (ctx->services.settings.chatBlockerUseCustomImage ? L"custom" : L"blank")
+        << L", size=" << ctx->services.settings.chatBlockerWidth << L"x" << ctx->services.settings.chatBlockerHeight
+        << L", anchor=" << ChatBlockerAnchorLabel(ctx->services.settings.chatBlockerAnchor);
+    if (ctx->services.settings.chatBlockerUseCustomImage && !ctx->services.settings.chatBlockerCustomImagePath.empty()) {
+        chatBlocker << L", file=" << ctx->services.settings.chatBlockerCustomImagePath.wstring();
     }
     SetStatus(ctx, chatBlocker.str());
 
-    const bool youtubeLinked = !ctx->settings.youtubeRefreshToken.empty();
+    const bool youtubeLinked = !ctx->services.settings.youtubeRefreshToken.empty();
     SetStatus(
         ctx,
         std::wstring(L"YouTube setup: oauth-configured=")
-            + (ctx->youtubeOAuthConfigured ? L"yes" : L"no")
+            + (ctx->youtube.oAuthConfigured ? L"yes" : L"no")
             + L", linked="
             + (youtubeLinked ? L"yes" : L"no"));
 }

@@ -33,32 +33,32 @@ void ApplySelectedTheme(AppContext* ctx)
         return;
     }
 
-    const auto* theme = FindThemeDefinition(ctx->settings.theme);
+    const auto* theme = FindThemeDefinition(ctx->services.settings.theme);
     if (!theme) {
         theme = &kThemeDefinitions.front();
     }
-    ctx->settings.theme = theme->id;
+    ctx->services.settings.theme = theme->id;
     kThemeColors = theme->colors;
     RebuildThemeColorResources();
 
     if (ctx->mainWindow) {
         ApplyDarkTitleBar(ctx->mainWindow);
     }
-    if (ctx->recordingsInfoText) {
-        InvalidateRect(ctx->recordingsInfoText, nullptr, FALSE);
+    if (ctx->recordings.infoText) {
+        InvalidateRect(ctx->recordings.infoText, nullptr, FALSE);
     }
-    if (ctx->youtubeUploadProgress) {
-        SendMessageW(ctx->youtubeUploadProgress, PBM_SETBARCOLOR, 0, static_cast<LPARAM>(kColorListSelection));
-        SendMessageW(ctx->youtubeUploadProgress, PBM_SETBKCOLOR, 0, static_cast<LPARAM>(kColorInputBg));
+    if (ctx->youtube.uploadProgress) {
+        SendMessageW(ctx->youtube.uploadProgress, PBM_SETBARCOLOR, 0, static_cast<LPARAM>(kColorListSelection));
+        SendMessageW(ctx->youtube.uploadProgress, PBM_SETBKCOLOR, 0, static_cast<LPARAM>(kColorInputBg));
     }
-    if (ctx->clipsPreviewEngine) {
+    if (ctx->clips.previewEngine) {
         ApplyClipVideoWindowBounds(ctx);
     }
     if (ctx->customizeThemeCombo) {
         SendMessageW(
             ctx->customizeThemeCombo,
             CB_SETCURSEL,
-            static_cast<WPARAM>(ThemeIndexForId(ctx->settings.theme)),
+            static_cast<WPARAM>(ThemeIndexForId(ctx->services.settings.theme)),
             0);
     }
     if (ctx->mainWindow) {
@@ -77,7 +77,7 @@ void SaveThemeSettings(AppContext* ctx)
         return;
     }
     std::string error;
-    if (!ctx->settingsStore.Save(ctx->settings, error)) {
+    if (!ctx->services.settingsStore.Save(ctx->services.settings, error)) {
         SetStatus(ctx, std::wstring(L"Theme save failed: ") + ToWide(error));
     }
 }
